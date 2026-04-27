@@ -1,0 +1,1 @@
+{"id":429,"name":"宝物袋","enName":"Loot Sack","jpName":"たからぶくろ","image":"188b4defe797a840e0caa5deb99ef298.webp","primaryType":"重要物品","secondaryType":"","text":"结实的大袋子。可以将在煤矿里获得的宝物放进去。","effects":[{"text":"","nodeName":"li_start"},{"text":"存放在","nodeName":""},{"text":"地下通道","nodeName":"a"},{"text":"获得的道具。","nodeName":""},{"text":"","nodeName":"li_end"}],"acquire":[]}

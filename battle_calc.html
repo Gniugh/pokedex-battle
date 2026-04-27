@@ -1,0 +1,4514 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2V2 对战伤害计算器</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root {
+  /* 色彩系统 — 深空紫蓝 */
+  --bg: #0c0e1a;
+  --surface: #131627;
+  --surface2: #1a1e35;
+  --surface3: #232845;
+  --surface4: #2c3256;
+  --border: #262b48;
+  --border-light: #333864;
+  --text: #eef0ff;
+  --text2: #9ba3c2;
+  --text3: #5c6490;
+  --text1: var(--text);
+  /* 强调色 */
+  --accent: #6d5dff;
+  --accent2: #8b7bfa;
+  --accent-glow: rgba(109,93,255,.15);
+  --accent-glow2: rgba(109,93,255,.08);
+  --green: #4ade80; --green-dim: rgba(74,222,128,.12);
+  --red: #f87171; --red-dim: rgba(248,113,113,.12);
+  --yellow: #fbbf24; --yellow-dim: rgba(251,191,36,.12);
+  --blue: #60a5fa; --blue-dim: rgba(96,165,250,.12);
+  --orange: #fb923c; --orange-dim: rgba(251,146,60,.12);
+  --my-color: #3b82f6;
+  --opp-color: #ef4444;
+  --card: var(--surface);
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.35);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,.4);
+  --shadow-glow: 0 0 20px var(--accent-glow);
+  /* 圆角 */
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 20px;
+  /* 过渡 */
+  --ease: cubic-bezier(.4,0,.2,1);
+
+  /* 布局设计器变量 */
+  --ld-main-cols: 1fr 1fr;
+  --ld-gap: 14px;
+  --ld-padding: 18px;
+  --ld-font-scale: 1;
+  --ld-slot-dir: row;
+  --ld-img-size: 64px;
+  --ld-stats-w: 50%;
+  --ld-items-w: 38%;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Inter','Microsoft YaHei','PingFang SC',sans-serif; font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* ─── 顶部 ─── */
+header {
+  background: linear-gradient(180deg, var(--surface2), var(--surface));
+  border-bottom: 1px solid var(--border);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+header h1 { font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
+header a { color: var(--accent2); text-decoration: none; font-size: 13px; margin-left: auto; font-weight:500; transition: all .2s var(--ease); }
+header a:hover { color: var(--text); text-shadow: 0 0 8px var(--accent-glow); }
+
+/* ─── 主布局 ─── */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+  gap: 12px;
+  padding: 16px;
+}
+/* 强制布局顺序：我方/对方并列第一行，结果独占第二行 */
+#my-team  { grid-column: 1; grid-row: 1; }
+#opp-team { grid-column: 2; grid-row: 1; }
+.calc-section { grid-column: 1 / -1; grid-row: 2; }
+
+/* ─── 队伍区 ─── */
+.team-block {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  transition: box-shadow .3s var(--ease);
+}
+.team-block:hover { box-shadow: var(--shadow-lg); }
+.team-header {
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.team-header.my { background: linear-gradient(90deg, rgba(59,130,246,.15) 0%, var(--surface) 100%); color: #93c5fd; border-bottom: 1px solid rgba(59,130,246,.15); }
+.team-header.opp { background: linear-gradient(90deg, rgba(239,68,68,.15) 0%, var(--surface) 100%); color: #fca5a5; border-bottom: 1px solid rgba(239,68,68,.15); }
+.team-header .dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+.team-header.my .dot { background: var(--my-color); color: var(--my-color); }
+.team-header.opp .dot { background: var(--opp-color); color: var(--opp-color); }
+
+.slots {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+}
+
+/* ─── 单只精灵槽 ─── */
+.slot {
+  flex: 1;
+  background: var(--surface2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  padding: 12px;
+  min-width: 0;
+  transition: all .2s var(--ease);
+}
+.slot:hover { border-color: var(--border-light); }
+.slot-search {
+  position: relative;
+  margin-bottom: 10px;
+}
+.slot-search input {
+  width: 100%;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 8px 10px 8px 32px;
+  font-size: 13px;
+  outline: none;
+  transition: all .25s var(--ease);
+  font-family: inherit;
+}
+.slot-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.slot-search .search-icon {
+  position: absolute;
+  left: 9px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--text3);
+  font-size: 14px;
+  pointer-events: none;
+}
+.autocomplete {
+  position: absolute;
+  top: 100%; left: 0; right: 0;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  z-index: 100;
+  max-height: 200px;
+  overflow-y: auto;
+  display: none;
+  box-shadow: var(--shadow-lg);
+  margin-top: 4px;
+}
+.autocomplete.show { display: block; }
+.autocomplete-item {
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  transition: background .15s var(--ease);
+}
+.autocomplete-item:hover { background: var(--surface2); }
+.autocomplete-item img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
+.autocomplete-item .ac-num { color: var(--text3); font-size: 11px; width: 28px; flex-shrink: 0; font-weight: 600; }
+
+/* ─── 精灵卡片 ─── */
+.pk-card {
+  display: none;
+}
+.pk-card.loaded {
+  display: block;
+  animation: cardFadeIn .35s var(--ease);
+}
+@keyframes cardFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* ─── 卡头区 ─── */
+.pk-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.pk-img {
+  width: var(--ld-img-size, 52px);
+  height: var(--ld-img-size, 52px);
+  object-fit: contain;
+  background: var(--surface3);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.4));
+  transition: transform .2s var(--ease);
+}
+.pk-img:hover { transform: scale(1.08); }
+/* 右侧列：特性 → 名字 → 类型 → 形态切换 */
+.pk-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pk-name { font-weight: 700; font-size: 13px; white-space: nowrap; letter-spacing: -.2px; }
+.pk-types { display: flex; gap: 3px; flex-wrap: wrap; }
+/* 名字 + 类型同行 */
+.pk-name-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.type-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3);
+  letter-spacing: .2px;
+}
+.pk-stat-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text2);
+}
+.pk-stat-item { display: flex; gap: 2px; }
+.pk-stat-item span:first-child { color: var(--text3); }
+.pk-stat-item span:last-child { color: var(--text); font-weight: 600; }
+
+/* 特性/性格行：内嵌在 pk-info 顶部，不再独立一行 */
+.pk-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.pk-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.pk-meta-label { color: var(--text3); width: 30px; flex-shrink: 0; font-size: 11px; font-weight: 500; }
+.pk-meta-val { color: var(--accent2); font-weight: 600; }
+.pk-meta-sub { color: var(--text2); font-size: 11px; }
+/* 多特性横排 */
+.pk-meta-row--abilities { align-items: flex-start; }
+/* 性格行 — 暂时隐藏，需要时删除下一行 */
+.pk-meta-row--nature { display: none !important; }
+.abilities-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.ability-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  transition: all .2s var(--ease);
+}
+.ability-tag:hover { border-color: var(--accent); background: var(--accent-glow2); }
+.ability-pct {
+  color: var(--accent2);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* 招式列表 */
+.moves-list {
+  margin-top: 0;
+}
+.moves-title { font-size: 11px; color: var(--text3); margin-bottom: 5px; }
+.move-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all .2s var(--ease);
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+}
+.move-item:hover { background: var(--surface3); border-color: var(--border); }
+.move-item.selected { background: var(--surface3); outline: 1px solid var(--accent); border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.move-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.move-name { flex: 1; font-size: 12px; }
+.move-power {
+  font-size: 11px;
+  color: var(--text2);
+  font-weight: 600;
+}
+.move-cat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  flex-shrink: 0;
+  line-height: 1;
+}
+.move-cat-icon.cat-物理 { background: rgba(251,146,60,0.2); color: #fb923c; border: 1px solid rgba(251,146,60,0.4); }
+.move-cat-icon.cat-特殊 { background: rgba(96,165,250,0.2); color: #60a5fa; border: 1px solid rgba(96,165,250,0.4); }
+.move-cat-icon.cat-变化 { background: rgba(167,139,250,0.2); color: #a78bfa; border: 1px solid rgba(167,139,250,0.4); }
+.move-usage {
+  font-size: 10px;
+  color: var(--text3);
+  width: 36px;
+  text-align: right;
+}
+
+
+/* ─── 伤害计算结果区域 ─── */
+.calc-section {
+  grid-column: 1 / -1;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  padding: 18px;
+  box-shadow: var(--shadow-md);
+}
+.calc-section h2 {
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -.2px;
+}
+
+.damage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.damage-table-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+/* ── 方向标题（谁打谁）── */
+.damage-table-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: .3px;
+}
+.damage-table-title.dir-my   { background: linear-gradient(90deg, rgba(59,130,246,.1), transparent); border-bottom: 2px solid rgba(59,130,246,.2); }
+.damage-table-title.dir-opp  { background: linear-gradient(90deg, rgba(239,68,68,.08), transparent); border-bottom: 2px solid rgba(239,68,68,.2); }
+.damage-table-title .dir-atk { font-size: 14px; font-weight: 800; }
+.damage-table-title .dir-def { color: var(--text3); font-size: 13px; }
+.damage-table-title .dir-arrow { color: var(--text3); font-size: 16px; margin: 0 2px; }
+
+table.dmg {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+table.dmg th, table.dmg td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  text-align: center;
+  vertical-align: middle;
+}
+table.dmg th:last-child, table.dmg td:last-child { border-right: none; }
+table.dmg th {
+  background: var(--surface3);
+  color: var(--text3);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+  font-size: 11px;
+}
+/* 受击方（防守方）列标题 — 按队伍染色 */
+table.dmg th.attacker-header {
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 6px 10px;
+}
+table.dmg th.attacker-header.def-my  { border-top: 2px solid var(--my-color); }
+table.dmg th.attacker-header.def-opp { border-top: 2px solid var(--opp-color); }
+
+/* 攻击方精灵分组标题行 */
+table.dmg tr.attacker-group-row td {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  border-bottom: 2px solid var(--border);
+  text-align: left;
+}
+table.dmg tr.attacker-group-row.atk-my  td { background: linear-gradient(90deg, rgba(59,130,246,.08), transparent); color: #93c5fd; border-left: 3px solid #3b82f6; }
+table.dmg tr.attacker-group-row.atk-opp td { background: linear-gradient(90deg, rgba(239,68,68,.06), transparent);   color: #fca5a5; border-left: 3px solid #ef4444; }
+
+table.dmg .cell-move {
+  text-align: left;
+  font-size: 11px;
+  white-space: nowrap;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text3);
+  cursor: pointer;
+  transition: color .15s var(--ease);
+}
+table.dmg .cell-move:hover { color: var(--accent2); }
+table.dmg .cell-pct {
+  font-weight: 700;
+  font-size: 13px;
+  min-width: 80px;
+}
+.pct-ohko { color: #ff4444; }
+.pct-high { color: #fb923c; }
+.pct-mid  { color: var(--yellow); }
+.pct-low  { color: var(--green); }
+.pct-zero { color: var(--text3); }
+/* 伤害单元格内布局 */
+.pct-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  line-height: 1.2;
+}
+.pct-num { font-size: 13px; font-weight: 700; }
+.pct-notes {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+  min-height: 14px;
+}
+/* 标注徽章 */
+.note-stab {
+  display: inline-block;
+  padding: 0px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(124,58,237,0.25);
+  color: #c4b5fd;
+  border: 1px solid rgba(124,58,237,0.4);
+}
+.note-spread {
+  display: inline-block;
+  padding: 0px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(234,179,8,0.2);
+  color: #fde047;
+  border: 1px solid rgba(234,179,8,0.35);
+}
+.note-ohko {
+  display: inline-block;
+  padding: 0px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.note-ohko-sure  { background: rgba(255,0,0,0.25); color: #ff6b6b; border: 1px solid rgba(255,0,0,0.5); }
+.note-ohko-maybe { background: rgba(255,100,0,0.2); color: #ffa07a; border: 1px solid rgba(255,100,0,0.4); }
+.pct-range { font-size: 10px; color: var(--text2); display: block; }
+.eff-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  margin-left: 3px;
+  font-weight: 700;
+}
+.eff-2x  { background: #7f1d1d; color: #fca5a5; }
+.eff-4x  { background: #450a0a; color: #ff4444; }
+.eff-0x  { background: #1e2535; color: #4a5568; }
+.eff-05x { background: #1a2d1e; color: #6ee7b7; }
+.eff-025x { background: #0f291a; color: #34d399; }
+
+/* 状态提示 */
+.calc-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  color: var(--text3);
+  font-size: 14px;
+  gap: 8px;
+}
+
+/* ─── 赛季同步条 ─── */
+.season-sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, var(--accent-glow2), var(--surface));
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.season-sync-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent2);
+  white-space: nowrap;
+  letter-spacing: .2px;
+}
+}
+.season-sync-bar select {
+  font-size: 12px;
+  padding: 3px 6px;
+  background: var(--surface3);
+  color: var(--text1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all .2s var(--ease);
+  font-family: inherit;
+}
+.season-sync-bar select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+#sync-all-btn {
+  padding: 4px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), #8b5cf6);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .2s var(--ease);
+  box-shadow: 0 2px 8px var(--accent-glow);
+}
+#sync-all-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--accent-glow); }
+.season-sync-hint {
+  font-size: 11px;
+  color: var(--text3);
+}
+.season-sync-bar .config-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.season-sync-bar .config-item label {
+  font-size: 12px;
+  color: var(--text3);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.season-sync-bar .config-item select {
+  font-size: 12px;
+  padding: 3px 6px;
+  background: var(--surface3);
+  color: var(--text1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-family: inherit;
+}
+.ssb-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+/* ─── 数据模板切换 ─── */
+.template-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface3);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  border: 1px solid var(--border);
+}
+.template-tab {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--text3);
+  transition: all .2s var(--ease);
+  white-space: nowrap;
+  font-family: inherit;
+}
+.template-tab.active {
+  background: linear-gradient(135deg, var(--accent), #8b5cf6);
+  color: #fff;
+  box-shadow: 0 2px 6px var(--accent-glow);
+}
+.template-tab:hover:not(.active) { color: var(--text); background: var(--surface2); }
+/* 级别对战专属控件 */
+.tpl-season-group { display: flex; align-items: center; gap: 8px; }
+/* Smogon NatDex 专属控件 */
+.tpl-natdex-group { display: none; align-items: center; gap: 8px; }
+.tpl-natdex-group.visible { display: flex; }
+.tpl-season-group.hidden { display: none; }
+
+/* ─── 顶部配置栏 ─── */
+.config-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.config-item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.config-item label { color: var(--text3); font-weight: 500; }
+.config-item select {
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+.config-item select:focus { border-color: var(--accent); }
+.ev-note { font-size: 11px; color: var(--text3); margin-left: auto; }
+
+/* ── 灵感备注区 ── */
+.slot-notes {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.slot-notes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  color: var(--text3);
+  padding: 2px 0;
+  transition: color .15s;
+}
+.slot-notes-toggle:hover { color: var(--text); }
+.slot-notes-toggle .notes-icon { font-size: 13px; }
+.slot-notes-toggle .notes-label { flex: 1; }
+.slot-notes-toggle .notes-chevron { font-size: 10px; transition: transform .2s; }
+.slot-notes-toggle.open .notes-chevron { transform: rotate(180deg); }
+.slot-notes-toggle.has-note .notes-label { color: #f59e0b; font-weight: 600; }
+.slot-notes-toggle.has-note .notes-icon { filter: saturate(2); }
+.slot-notes-body {
+  display: none;
+  margin-top: 6px;
+}
+.slot-notes-body.open { display: block; }
+.slot-notes-textarea {
+  width: 100%;
+  min-height: 70px;
+  max-height: 200px;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 6px 8px;
+  resize: vertical;
+  box-sizing: border-box;
+  outline: none;
+  font-family: inherit;
+  transition: border-color .2s;
+}
+.slot-notes-textarea:focus { border-color: var(--accent); }
+.slot-notes-textarea::placeholder { color: var(--text3); }
+.slot-notes-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text3);
+}
+.slot-notes-clear {
+  cursor: pointer;
+  color: #f87171;
+  background: none;
+  border: none;
+  font-size: 10px;
+  padding: 0;
+  opacity: 0.7;
+  transition: opacity .15s;
+}
+.slot-notes-clear:hover { opacity: 1; }
+
+/* Tera 标记 — 暂时隐藏，需要时删除下一行 */
+.tera-btn {
+  display: none !important;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  background: var(--surface3);
+  color: var(--text2);
+  margin-top: 4px;
+  transition: all .2s;
+}
+.tera-btn.active { background: #7c3aed44; border-color: #7c3aed; color: #c4b5fd; }
+
+/* 加载动画 */
+.spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 响应式 */
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; }
+  .damage-grid { grid-template-columns: 1fr; }
+  #my-team  { grid-column: 1; grid-row: auto; }
+  #opp-team { grid-column: 1; grid-row: auto; }
+  .calc-section { grid-column: 1; grid-row: auto; }
+  .slots { flex-direction: column; }
+}
+
+/* 类型颜色 */
+.type-一般  { background: #909090; }
+.type-格斗  { background: #c03028; }
+.type-飞行  { background: #6890f0; }
+.type-毒    { background: #a040a0; }
+.type-地面  { background: #e0c068; }
+.type-岩石  { background: #b8a038; }
+.type-虫    { background: #a8b820; }
+.type-幽灵  { background: #705898; }
+.type-钢    { background: #b8b8d0; }
+.type-火    { background: #f08030; }
+.type-水    { background: #6890f0; }
+.type-草    { background: #78c850; }
+.type-电    { background: #f8d030; color: #333; }
+.type-超能力 { background: #f85888; }
+.type-冰    { background: #98d8d8; color: #333; }
+.type-龙    { background: #7038f8; }
+.type-恶    { background: #705848; }
+.type-妖精  { background: #ee99ac; color: #333; }
+
+.season-tag { font-size: 10px; color: var(--text3); margin-left: 4px; }
+
+/* 槽位内嵌赛季选择器 */
+.slot-season-sel {
+  font-size: 11px;
+  padding: 1px 4px;
+  background: var(--card);
+  color: var(--text1);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  max-width: 130px;
+}
+.slot-season-sel:focus { border-color: var(--accent); outline: none; }
+.pk-meta-row--season { align-items: center; gap: 4px; }
+
+/* 双打注意提示 — 暂时隐藏 */
+.doubles-note { display: none !important;
+  font-size: 11px;
+  color: var(--yellow);
+  background: #2a2200;
+  border: 1px solid #4a3a00;
+  border-radius: 6px;
+  padding: 5px 10px;
+  margin-bottom: 12px;
+}
+
+/* ─── 形态切换按钮（内嵌在 pk-info 中）─── */
+.form-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 1px 0 0;
+}
+.form-tab {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface3);
+  color: var(--text2);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.form-tab:hover { border-color: var(--accent); color: var(--text); }
+.form-tab.active { background: #2d2060; border-color: var(--accent); color: var(--accent2); font-weight: 600; }
+.form-tab img { display: none; } /* 隐藏形态小图，只保留文字，更紧凑 */
+
+/* ─── 种族值条 ─── */
+.stats-block {
+  margin: 8px 0;
+  padding: 10px;
+  background: var(--surface3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.stat-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+.stat-bar-row:last-child { margin-bottom: 0; }
+.stat-bar-label { width: 28px; color: var(--text3); flex-shrink: 0; text-align: right; font-weight: 500; }
+.stat-bar-val { width: 28px; color: var(--text); font-weight: 800; flex-shrink: 0; }
+.stat-bar-total { color: var(--accent2); font-size: 10px; margin-left: 4px; font-weight: 700; }
+.stat-bar-wrap { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.stat-bar-fill { height: 100%; border-radius: 3px; transition: width .4s var(--ease); position: relative; }
+.stat-bar-fill::after { content:''; position:absolute;inset:0;border-radius:3px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15)) }
+.stat-bar-real { width: 28px; color: var(--text3); font-size: 10px; flex-shrink: 0; text-align: right; font-weight: 600; }
+
+/* ─── 种族值 + 类型相克 横排 ─── */
+.stats-resist-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 4px;
+}
+.stats-col {
+  flex: 0 0 auto;
+  width: var(--ld-stats-w, 50%);
+  min-width: 0;
+}
+.resist-col {
+  flex: 1;
+  min-width: 0;
+}
+/* 类型相克在横排时去掉顶部外边距 */
+.resist-col .resist-block {
+  margin-top: 0;
+}
+/* 上下分布模式 */
+.stats-resist-row.stacked { flex-direction: column; }
+.stats-resist-row.stacked .stats-col { width: 100%; }
+.items-moves-row.stacked { flex-direction: column; }
+.items-moves-row.stacked .items-col { flex: 0 0 auto; width: 100%; }
+
+/* ─── 类型相克（按倍率分行） ─── */
+.resist-block {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--surface3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.resist-title {
+  font-size: 11px;
+  color: var(--text3);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+/* 每一行：倍率标签 + 类型徽章 */
+.resist-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  margin-bottom: 4px;
+}
+.resist-row:last-child { margin-bottom: 0; }
+.resist-mul {
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  width: 26px;
+  text-align: right;
+}
+.resist-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+/* 各倍率颜色 */
+.resist-row.r-x4  .resist-mul { color: #ff4444; }
+.resist-row.r-x2  .resist-mul { color: #fca5a5; }
+.resist-row.r-half .resist-mul { color: #34d399; }
+.resist-row.r-qtr .resist-mul { color: #6ee7b7; }
+.resist-row.r-zero .resist-mul { color: #94a3b8; }
+.resist-row.r-x1  .resist-mul { color: var(--text3); opacity: .6; }
+/* 折叠 ×1 */
+.resist-toggle {
+  font-size: 10px;
+  color: var(--accent2);
+  cursor: pointer;
+  margin-left: 4px;
+}
+.resist-normal-row { display: none; }
+.resist-block.show-all .resist-normal-row { display: flex; }
+
+/* ─── 道具 + 招式 横排 ─── */
+.items-moves-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 6px;
+}
+.items-col {
+  flex: 0 0 var(--ld-items-w, 38%);
+  min-width: 0;
+}
+.moves-col {
+  flex: 1;
+  min-width: 0;
+}
+/* 横排时道具/招式列表去掉自身 margin-top，由容器控制 */
+.items-col .items-list,
+.moves-col .moves-list {
+  margin-top: 0;
+}
+
+/* ─── 道具选择 ─── */
+.items-list {
+  margin-top: 6px;
+}
+.items-title { font-size: 11px; color: var(--text3); margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+.item-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 11px;
+  transition: background .15s;
+  margin-bottom: 2px;
+}
+.item-option:hover { background: var(--surface3); }
+.item-option.selected { background: var(--surface3); outline: 1px solid #f59e0b; }
+.item-name { flex: 1; color: var(--accent2); }
+.item-usage { font-size: 10px; color: var(--text3); }
+.item-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; flex-shrink: 0; }
+
+/* ─── 展开/折叠 ─── */
+.collapsible-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text3);
+  cursor: pointer;
+  padding: 3px 0;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  margin-top: 4px;
+}
+.collapsible-btn:hover { color: var(--accent2); }
+.collapsible-btn .chevron { transition: transform .2s; }
+.collapsible-btn.open .chevron { transform: rotate(90deg); }
+.collapsible-content { display: none; }
+.collapsible-content.open { display: block; }
+
+/* ─── 详情弹窗 ─── */
+.detail-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.72);
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(3px);
+}
+.detail-overlay.show {
+  display: flex;
+}
+.detail-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 460px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+  animation: modal-in .18s ease;
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: scale(.94) translateY(10px); }
+  to   { opacity: 1; transform: scale(1)  translateY(0);     }
+}
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.detail-header .detail-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.detail-header .detail-title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 700;
+}
+.detail-header .detail-subtitle {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+.detail-close {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all .15s;
+}
+.detail-close:hover { background: var(--surface3); color: var(--text); }
+.detail-body {
+  padding: 14px 16px 18px;
+}
+.detail-section {
+  margin-bottom: 14px;
+}
+.detail-section:last-child { margin-bottom: 0; }
+.detail-section-title {
+  font-size: 11px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: 6px;
+}
+.detail-desc {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.6;
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+}
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.detail-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+}
+.detail-tag .tag-val {
+  color: var(--accent2);
+  font-weight: 700;
+}
+.detail-tag.tag-highlight {
+  border-color: var(--accent);
+  background: #2d206044;
+  color: var(--accent2);
+}
+/* 道具图片 */
+.detail-item-img {
+  width: 48px; height: 48px;
+  object-fit: contain;
+  background: var(--surface3);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 4px;
+}
+/* 招式分类色 */
+.cat-物理 { color: #fb923c; }
+.cat-特殊 { color: #60a5fa; }
+.cat-变化 { color: #a78bfa; }
+/* 可点击的链接样式 */
+.clickable-detail {
+  cursor: pointer;
+  color: var(--accent2);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--accent2);
+  transition: color .15s, border-color .15s;
+}
+.clickable-detail:hover {
+  color: #fff;
+  border-bottom-color: #fff;
+}
+
+/* ══════════════════════════════════════════
+   布局设计器 Layout Designer
+══════════════════════════════════════════ */
+:root {
+  --ld-main-cols: 1fr 1fr;
+  --ld-gap: 12px;
+  --ld-padding: 16px;
+  --ld-slot-dir: row;
+  --ld-font-scale: 1;
+  --ld-result-order: 3;
+  --ld-type-order: 4;
+  --ld-config-height: auto;
+}
+
+/* 布局调整按钮（顶部 header 右侧） */
+.layout-btn {
+  margin-left: 12px;
+  background: var(--surface3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text2);
+  padding: 5px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.layout-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* 遮罩 */
+.ld-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.6);
+  z-index: 999;
+  backdrop-filter: blur(4px);
+}
+.ld-overlay.open { display: block; }
+
+/* 侧边面板 */
+.ld-panel {
+  position: fixed;
+  top: 0; right: -380px;
+  width: 360px;
+  height: 100vh;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  z-index: 1000;
+  overflow-y: auto;
+  transition: right .3s var(--ease);
+  padding: 0 0 40px;
+  box-shadow: -8px 0 32px rgba(0,0,0,.4);
+}
+.ld-panel.open { right: 0; }
+
+.ld-panel-head {
+  position: sticky; top: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 18px;
+  display: flex; align-items: center; justify-content: space-between;
+  z-index: 1;
+}
+.ld-panel-head h2 { font-size: 15px; font-weight: 800; letter-spacing: -.2px; }
+.ld-panel-head button {
+  background: none; border: none; color: var(--text3);
+  font-size: 20px; cursor: pointer; line-height: 1;
+  transition: color .15s;
+}
+.ld-panel-head button:hover { color: #fff; }
+
+.ld-section { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.ld-section h3 { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 12px; }
+
+/* 预设按钮 */
+.ld-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ld-preset-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 10px 0;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+  text-align: center;
+  font-family: inherit;
+}
+.ld-preset-btn:hover { border-color: var(--accent); color: var(--accent2); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.ld-preset-btn.active { background: linear-gradient(135deg, var(--accent), #8b5cf6); border-color: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 2px 8px var(--accent-glow); }
+
+/* 滑块行 */
+.ld-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ld-row label { flex: 0 0 80px; font-size: 12px; color: var(--text2); }
+.ld-row input[type=range] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface3);
+  outline: none;
+}
+.ld-row input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+.ld-row .ld-val { flex: 0 0 32px; font-size: 12px; color: var(--accent2); text-align: right; }
+
+/* 开关行 */
+.ld-toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ld-toggle-row span { font-size: 13px; }
+.ld-switch {
+  position: relative; width: 38px; height: 21px;
+}
+.ld-switch input { opacity: 0; width: 0; height: 0; }
+.ld-switch .knob {
+  position: absolute; inset: 0;
+  background: var(--surface3);
+  border-radius: 21px;
+  cursor: pointer;
+  transition: .2s;
+}
+.ld-switch .knob::before {
+  content: '';
+  position: absolute;
+  width: 15px; height: 15px;
+  left: 3px; top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: .2s;
+}
+.ld-switch input:checked + .knob { background: var(--accent); }
+.ld-switch input:checked + .knob::before { transform: translateX(17px); }
+
+/* 拖拽排序 */
+.ld-drag-list { display: flex; flex-direction: column; gap: 6px; }
+.ld-drag-item {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  cursor: grab;
+  font-size: 13px;
+  user-select: none;
+  transition: all .2s var(--ease);
+}
+.ld-drag-item:active { cursor: grabbing; }
+.ld-drag-item.drag-over { background: var(--surface3); border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.ld-drag-item .drag-icon { color: var(--text3); font-size: 16px; }
+.ld-drag-item .drag-eye {
+  margin-left: auto;
+  background: none; border: none;
+  color: var(--text3); font-size: 15px; cursor: pointer;
+  padding: 0 2px;
+  transition: color .15s;
+}
+.ld-drag-item .drag-eye:hover { color: #fff; }
+
+/* 底部按钮 */
+.ld-actions { display: flex; gap: 10px; padding: 16px 18px 0; }
+.ld-save-btn, .ld-reset-btn {
+  flex: 1; padding: 10px 0;
+  border-radius: var(--radius-sm); border: none;
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s var(--ease);
+  font-family: inherit;
+}
+.ld-save-btn { background: linear-gradient(135deg, var(--accent), #8b5cf6); color: #fff; box-shadow: 0 2px 8px var(--accent-glow); }
+.ld-save-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--accent-glow); }
+.ld-reset-btn { background: var(--surface2); color: var(--text3); border: 1px solid var(--border); }
+.ld-reset-btn:hover { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+
+/* ── 让主布局响应 CSS 变量 ── */
+.main {
+  grid-template-columns: var(--ld-main-cols) !important;
+  gap: var(--ld-gap) !important;
+  padding: var(--ld-padding) !important;
+  font-size: calc(14px * var(--ld-font-scale)) !important;
+}
+.slots { flex-direction: var(--ld-slot-dir) !important; }
+.result-section { order: var(--ld-result-order); }
+.type-section   { order: var(--ld-type-order); }
+
+/* ─── 自定义招式按钮 ─── */
+.custom-move-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--accent2);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+.custom-move-btn:hover { border-color: var(--accent2); background: var(--accent-glow2); }
+
+/* ─── 招式选择器弹窗 ─── */
+.mpicker-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.72);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(3px);
+}
+.mpicker-overlay.show { display: flex; }
+.mpicker-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+  animation: modal-in .18s ease;
+}
+.mpicker-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.mpicker-title { font-size: 14px; font-weight: 700; flex: 1; }
+.mpicker-close {
+  background: none; border: none; color: var(--text2);
+  font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+}
+.mpicker-close:hover { color: var(--text1); background: var(--surface3); }
+.mpicker-search-row {
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.mpicker-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text1);
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+.mpicker-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+.mpicker-selected-row {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 38px;
+  flex-shrink: 0;
+}
+.mpicker-sel-label { font-size: 10px; color: var(--text3); flex-shrink: 0; }
+.mpicker-sel-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px 2px 6px;
+  border-radius: 20px;
+  background: var(--surface3);
+  border: 1px solid var(--accent);
+  font-size: 11px;
+  color: var(--text1);
+}
+.mpicker-sel-tag .rm { cursor: pointer; color: var(--text3); margin-left: 2px; }
+.mpicker-sel-tag .rm:hover { color: var(--text1); }
+.mpicker-sel-empty { font-size: 11px; color: var(--text3); }
+.mpicker-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px;
+}
+.mpicker-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all .15s var(--ease);
+  border: 1px solid transparent;
+  margin-bottom: 1px;
+}
+.mpicker-item:hover { background: var(--surface3); border-color: var(--border); }
+.mpicker-item.mpk-selected { background: var(--surface3); border-color: var(--accent); outline: 1px solid var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
+.mpicker-item .mpk-name { flex: 1; font-size: 12px; }
+.mpicker-item .mpk-pwr { font-size: 11px; color: var(--text2); font-weight: 600; min-width: 28px; text-align: right; }
+.mpicker-hint { font-size: 11px; color: var(--text3); padding: 4px 6px; }
+.mpicker-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.mpicker-count { font-size: 12px; color: var(--text3); }
+.mpicker-confirm {
+  padding: 7px 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.mpicker-confirm:disabled { opacity: .4; cursor: not-allowed; }
+.mpicker-confirm:not(:disabled):hover { opacity: .85; }
+
+/* ─── 自定义道具选择器 ─── */
+.ipk-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.72);
+  z-index: 10001;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(3px);
+}
+.ipk-overlay.show { display: flex; }
+.ipk-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 460px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+  animation: modal-in .18s ease;
+}
+.ipk-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ipk-title { font-size: 14px; font-weight: 700; flex: 1; }
+.ipk-close {
+  background: none; border: none; color: var(--text2);
+  font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+}
+.ipk-close:hover { color: var(--text1); background: var(--surface3); }
+.ipk-search-row {
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ipk-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text1);
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+.ipk-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+.ipk-selected-row {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 36px;
+  flex-shrink: 0;
+}
+.ipk-sel-label { font-size: 10px; color: var(--text3); flex-shrink: 0; }
+.ipk-sel-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 6px;
+  border-radius: 20px;
+  background: var(--surface3);
+  border: 1px solid #f59e0b;
+  font-size: 11px;
+  color: var(--text1);
+}
+.ipk-sel-tag .rm { cursor: pointer; color: var(--text3); margin-left: 2px; }
+.ipk-sel-tag .rm:hover { color: var(--text1); }
+.ipk-sel-empty { font-size: 11px; color: var(--text3); }
+.ipk-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px;
+}
+.ipk-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all .15s var(--ease);
+  border: 1px solid transparent;
+  margin-bottom: 1px;
+}
+.ipk-item:hover { background: var(--surface3); border-color: var(--border); }
+.ipk-item.ipk-selected { background: var(--surface3); border-color: #f59e0b; outline: 1px solid #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.25); }
+.ipk-item .ipk-name { flex: 1; font-size: 12px; }
+.ipk-item .ipk-type { font-size: 9px; color: var(--text3); flex-shrink: 0; }
+.ipk-item .ipk-desc { font-size: 10px; color: var(--text3); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+.ipk-hint { font-size: 11px; color: var(--text3); padding: 4px 6px; }
+.ipk-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.ipk-confirm {
+  padding: 7px 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: #f59e0b;
+  color: #000;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.ipk-confirm:disabled { opacity: .4; cursor: not-allowed; }
+.ipk-confirm:not(:disabled):hover { opacity: .85; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:20px">⚔️</span>
+  <h1>2V2 对战伤害计算器</h1>
+  <a href="/" target="_blank">← 返回图鉴</a>
+</header>
+
+<!-- ══ 布局设计器 ══ -->
+<button class="layout-btn" onclick="openLayoutDesigner()">⚙️ 布局调整</button>
+<div class="ld-overlay" id="ld-overlay" onclick="closeLayoutDesigner()"></div>
+<div class="ld-panel" id="ld-panel">
+  <div class="ld-panel-head">
+    <h2>⚙️ 布局调整</h2>
+    <button onclick="closeLayoutDesigner()">✕</button>
+  </div>
+
+  <!-- 预设 -->
+  <div class="ld-section">
+    <h3>预设布局</h3>
+    <div class="ld-presets">
+      <button class="ld-preset-btn active" id="preset-default" onclick="applyPreset('default')">🔲 默认双栏</button>
+      <button class="ld-preset-btn" id="preset-wide" onclick="applyPreset('wide')">📺 宽屏三栏</button>
+      <button class="ld-preset-btn" id="preset-single" onclick="applyPreset('single')">📱 单栏纵向</button>
+      <button class="ld-preset-btn" id="preset-asymm" onclick="applyPreset('asymm')">⬛ 非对称</button>
+    </div>
+  </div>
+
+  <!-- 间距字号 -->
+  <div class="ld-section">
+    <h3>间距 / 字号</h3>
+    <div class="ld-row">
+      <label>卡片间距</label>
+      <input type="range" id="sl-gap" min="4" max="32" step="2" value="12"
+             oninput="onSlider('gap',this)">
+      <span class="ld-val" id="sl-gap-val">12px</span>
+    </div>
+    <div class="ld-row">
+      <label>内边距</label>
+      <input type="range" id="sl-pad" min="4" max="40" step="2" value="16"
+             oninput="onSlider('padding',this)">
+      <span class="ld-val" id="sl-pad-val">16px</span>
+    </div>
+    <div class="ld-row">
+      <label>字号缩放</label>
+      <input type="range" id="sl-font" min="70" max="130" step="5" value="100"
+             oninput="onSlider('font',this)">
+      <span class="ld-val" id="sl-font-val">100%</span>
+    </div>
+  </div>
+
+  <!-- 精灵槽方向 -->
+  <div class="ld-section">
+    <h3>精灵槽排列</h3>
+    <div class="ld-toggle-row">
+      <span>🔀 精灵槽纵向排列</span>
+      <label class="ld-switch">
+        <input type="checkbox" id="sw-slot-dir" onchange="onToggle('slotdir',this)">
+        <span class="knob"></span>
+      </label>
+    </div>
+    <div class="ld-toggle-row">
+      <span>🫙 隐藏顶部配置栏</span>
+      <label class="ld-switch">
+        <input type="checkbox" id="sw-config-bar" onchange="onToggle('configbar',this)">
+        <span class="knob"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 面板顺序 -->
+  <div class="ld-section">
+    <h3>面板顺序（拖拽排序）</h3>
+    <div class="ld-drag-list" id="ld-drag-list">
+      <div class="ld-drag-item" draggable="true" data-key="my">
+        <span class="drag-icon">⣿</span> <span>🔵 我方队伍</span>
+        <button class="drag-eye" onclick="toggleBlock('my',this)" title="显示/隐藏">👁</button>
+      </div>
+      <div class="ld-drag-item" draggable="true" data-key="opp">
+        <span class="drag-icon">⣿</span> <span>🔴 对方队伍</span>
+        <button class="drag-eye" onclick="toggleBlock('opp',this)" title="显示/隐藏">👁</button>
+      </div>
+      <div class="ld-drag-item" draggable="true" data-key="result">
+        <span class="drag-icon">⣿</span> <span>💥 伤害计算结果</span>
+        <button class="drag-eye" onclick="toggleBlock('result',this)" title="显示/隐藏">👁</button>
+      </div>
+      <div class="ld-drag-item" draggable="true" data-key="type">
+        <span class="drag-icon">⣿</span> <span>🛡️ 类型相克面板</span>
+        <button class="drag-eye" onclick="toggleBlock('type',this)" title="显示/隐藏">👁</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 卡片内模块排序 -->
+  <div class="ld-section">
+    <h3>卡片内模块（拖拽排序 / 显示隐藏）</h3>
+    <div class="ld-drag-list" id="ld-card-module-list">
+      <div class="ld-drag-item" draggable="true" data-mod="pk-card-top">
+        <span class="drag-icon">⣿</span> <span>🖼️ 头像信息区</span>
+        <button class="drag-eye mod-eye" onclick="toggleModule('pk-card-top',this)" title="显示/隐藏">👁</button>
+      </div>
+      <div class="ld-drag-item" draggable="true" data-mod="stats-resist-row">
+        <span class="drag-icon">⣿</span> <span>📊 种族值 / 相克</span>
+        <button class="drag-eye mod-eye" onclick="toggleModule('stats-resist-row',this)" title="显示/隐藏">👁</button>
+      </div>
+      <div class="ld-drag-item" draggable="true" data-mod="items-moves-row">
+        <span class="drag-icon">⣿</span> <span>🎒 道具 / 招式</span>
+        <button class="drag-eye mod-eye" onclick="toggleModule('items-moves-row',this)" title="显示/隐藏">👁</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 卡片细节调节 -->
+  <div class="ld-section">
+    <h3>卡片细节</h3>
+    <div class="ld-row">
+      <label>头像尺寸</label>
+      <input type="range" id="sl-img" min="40" max="100" step="4" value="64"
+             oninput="onSlider('img',this)">
+      <span class="ld-val" id="sl-img-val">64px</span>
+    </div>
+    <div class="ld-row">
+      <label>种族值列宽</label>
+      <input type="range" id="sl-stats-w" min="25" max="70" step="5" value="50"
+             oninput="onSlider('statsw',this)">
+      <span class="ld-val" id="sl-stats-w-val">50%</span>
+    </div>
+    <div class="ld-row">
+      <label>道具列宽</label>
+      <input type="range" id="sl-items-w" min="20" max="60" step="5" value="38"
+             oninput="onSlider('itemsw',this)">
+      <span class="ld-val" id="sl-items-w-val">38%</span>
+    </div>
+    <div class="ld-toggle-row">
+      <span>📐 种族值/相克上下分布</span>
+      <label class="ld-switch">
+        <input type="checkbox" id="sw-stats-stack" onchange="onToggle('statsstack',this)">
+        <span class="knob"></span>
+      </label>
+    </div>
+    <div class="ld-toggle-row">
+      <span>📐 道具/招式上下分布</span>
+      <label class="ld-switch">
+        <input type="checkbox" id="sw-items-stack" onchange="onToggle('itemsstack',this)">
+        <span class="knob"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 操作 -->
+  <div class="ld-actions">
+    <button class="ld-save-btn" onclick="saveLayout()">💾 保存布局</button>
+    <button class="ld-reset-btn" onclick="resetLayout()">↺ 重置</button>
+  </div>
+</div>
+
+
+<!-- 顶部配置条（始终显示，不受布局开关影响） -->
+<div class="season-sync-bar">
+  <div class="config-item">
+    <label>规则</label>
+    <select id="rule-select">
+      <option value="1">双打 (rule=1)</option>
+      <option value="0">单打 (rule=0)</option>
+    </select>
+  </div>
+  <div class="config-item">
+    <label>等级</label>
+    <select id="level-select">
+      <option value="50" selected>50级 (对战默认)</option>
+      <option value="100">100级</option>
+    </select>
+  </div>
+  <div class="ssb-divider"></div>
+
+  <!-- 数据模板切换 -->
+  <div class="template-tabs">
+    <button class="template-tab active" id="tpl-season-btn" onclick="switchTemplate('season')">🎮 级别对战</button>
+    <button class="template-tab" id="tpl-natdex-btn" onclick="switchTemplate('natdex')">🌐 Smogon NatDex</button>
+  </div>
+  <div class="ssb-divider"></div>
+
+  <!-- 级别对战专属控件 -->
+  <div class="tpl-season-group" id="tpl-season-group">
+    <span class="season-sync-label">📅</span>
+    <select id="season-select"><option value="">加载中...</option></select>
+    <button id="sync-all-btn">同步全部赛季</button>
+    <span class="season-sync-hint">各精灵可在卡片中单独切换赛季</span>
+  </div>
+
+  <!-- Smogon NatDex 专属控件（与级别对战完全隔离） -->
+  <div class="tpl-natdex-group" id="tpl-natdex-group">
+    <span class="season-sync-label">🌐</span>
+    <div class="config-item">
+      <label>格式</label>
+      <select id="natdex-format-select"><option value="">加载中...</option></select>
+    </div>
+    <div class="config-item">
+      <label>Rating</label>
+      <select id="natdex-rating-select">
+        <option value="1760" selected>1760 (高分段)</option>
+        <option value="1630">1630 (中分段)</option>
+        <option value="1500">1500 (普通分段)</option>
+      </select>
+    </div>
+    <button id="natdex-refresh-btn">🔄 刷新全部</button>
+    <span class="season-sync-hint" id="natdex-hint">Mega进化/全国图鉴格式数据</span>
+  </div>
+
+  <span class="ev-note" style="flex:2">💡 努力值默认252/252/6典型分配</span>
+</div>
+
+<div class="config-bar" style="display:none"></div>
+
+<div class="main">
+  <!-- 我方 -->
+  <div class="team-block" id="my-team">
+    <div class="team-header my"><span class="dot"></span> 我方出场</div>
+    <div class="slots">
+      <div class="slot" id="my-slot-0">
+        <div class="slot-search">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="搜索宝可梦..." oninput="handleSearch(this,0,'my')" onfocus="showAC(this,0,'my')" onblur="hideAC(0,'my')">
+          <div class="autocomplete" id="ac-my-0"></div>
+        </div>
+        <div class="pk-card" id="card-my-0">
+          <div class="pk-card-top">
+            <img class="pk-img" id="img-my-0" src="">
+            <div class="pk-info">
+              <div class="pk-meta" id="meta-my-0"></div>
+              <div class="pk-name-line">
+                <div class="pk-name" id="name-my-0"></div>
+                <div class="pk-types" id="types-my-0"></div>
+              </div>
+              <div class="form-tabs" id="formtabs-my-0"></div>
+              <button class="tera-btn" id="tera-my-0" onclick="toggleTera(0,'my')">🔮 太晶化</button>
+            </div>
+          </div>
+          <div class="stats-resist-row">
+            <div id="statsblock-my-0" class="stats-col"></div>
+            <div id="resist-my-0" class="resist-col"></div>
+          </div>
+          <div class="items-moves-row">
+            <div class="items-col"><div class="items-list" id="items-my-0"></div></div>
+            <div class="moves-col"><div class="moves-list" id="moves-my-0"></div></div>
+          </div>
+          <div class="slot-notes" id="notes-my-0"></div>
+        </div>
+
+      </div>
+      <div class="slot" id="my-slot-1">
+        <div class="slot-search">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="搜索宝可梦..." oninput="handleSearch(this,1,'my')" onfocus="showAC(this,1,'my')" onblur="hideAC(1,'my')">
+          <div class="autocomplete" id="ac-my-1"></div>
+        </div>
+        <div class="pk-card" id="card-my-1">
+          <div class="pk-card-top">
+            <img class="pk-img" id="img-my-1" src="">
+            <div class="pk-info">
+              <div class="pk-meta" id="meta-my-1"></div>
+              <div class="pk-name-line">
+                <div class="pk-name" id="name-my-1"></div>
+                <div class="pk-types" id="types-my-1"></div>
+              </div>
+              <div class="form-tabs" id="formtabs-my-1"></div>
+              <button class="tera-btn" id="tera-my-1" onclick="toggleTera(1,'my')">🔮 太晶化</button>
+            </div>
+          </div>
+          <div class="stats-resist-row">
+            <div id="statsblock-my-1" class="stats-col"></div>
+            <div id="resist-my-1" class="resist-col"></div>
+          </div>
+          <div class="items-moves-row">
+            <div class="items-col"><div class="items-list" id="items-my-1"></div></div>
+            <div class="moves-col"><div class="moves-list" id="moves-my-1"></div></div>
+          </div>
+          <div class="slot-notes" id="notes-my-1"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 对方 -->
+  <div class="team-block" id="opp-team">
+    <div class="team-header opp"><span class="dot"></span> 对方出场</div>
+    <div class="slots">
+      <div class="slot" id="opp-slot-0">
+        <div class="slot-search">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="搜索宝可梦..." oninput="handleSearch(this,0,'opp')" onfocus="showAC(this,0,'opp')" onblur="hideAC(0,'opp')">
+          <div class="autocomplete" id="ac-opp-0"></div>
+        </div>
+        <div class="pk-card" id="card-opp-0">
+          <div class="pk-card-top">
+            <img class="pk-img" id="img-opp-0" src="">
+            <div class="pk-info">
+              <div class="pk-meta" id="meta-opp-0"></div>
+              <div class="pk-name-line">
+                <div class="pk-name" id="name-opp-0"></div>
+                <div class="pk-types" id="types-opp-0"></div>
+              </div>
+              <div class="form-tabs" id="formtabs-opp-0"></div>
+              <button class="tera-btn" id="tera-opp-0" onclick="toggleTera(0,'opp')">🔮 太晶化</button>
+            </div>
+          </div>
+          <div class="stats-resist-row">
+            <div id="statsblock-opp-0" class="stats-col"></div>
+            <div id="resist-opp-0" class="resist-col"></div>
+          </div>
+          <div class="items-moves-row">
+            <div class="items-col"><div class="items-list" id="items-opp-0"></div></div>
+            <div class="moves-col"><div class="moves-list" id="moves-opp-0"></div></div>
+          </div>
+          <div class="slot-notes" id="notes-opp-0"></div>
+        </div>
+
+      </div>
+      <div class="slot" id="opp-slot-1">
+        <div class="slot-search">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="搜索宝可梦..." oninput="handleSearch(this,1,'opp')" onfocus="showAC(this,1,'opp')" onblur="hideAC(1,'opp')">
+          <div class="autocomplete" id="ac-opp-1"></div>
+        </div>
+        <div class="pk-card" id="card-opp-1">
+          <div class="pk-card-top">
+            <img class="pk-img" id="img-opp-1" src="">
+            <div class="pk-info">
+              <div class="pk-meta" id="meta-opp-1"></div>
+              <div class="pk-name-line">
+                <div class="pk-name" id="name-opp-1"></div>
+                <div class="pk-types" id="types-opp-1"></div>
+              </div>
+              <div class="form-tabs" id="formtabs-opp-1"></div>
+              <button class="tera-btn" id="tera-opp-1" onclick="toggleTera(1,'opp')">🔮 太晶化</button>
+            </div>
+          </div>
+          <div class="stats-resist-row">
+            <div id="statsblock-opp-1" class="stats-col"></div>
+            <div id="resist-opp-1" class="resist-col"></div>
+          </div>
+          <div class="items-moves-row">
+            <div class="items-col"><div class="items-list" id="items-opp-1"></div></div>
+            <div class="moves-col"><div class="moves-list" id="moves-opp-1"></div></div>
+          </div>
+          <div class="slot-notes" id="notes-opp-1"></div>
+        </div>
+
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 伤害计算结果 -->
+  <div class="calc-section">
+    <h2 style="display:none">⚔️ 伤害计算结果 <span id="calc-status" style="font-size:12px;color:var(--text3);font-weight:400"></span></h2>
+    <div class="doubles-note">
+      💡 双打伤害说明：扩散招式（如地震、热气流）在2V2中对多目标造成伤害时，实际伤害 ×0.75；计算结果已显示注释。数值为占目标满血HP的百分比范围（最小伤害 ~ 最大伤害）。
+    </div>
+    <div id="calc-result">
+      <div class="calc-empty">⬆️ 请先在上方选择精灵，计算结果将自动显示</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 自定义招式选择器 ─── -->
+<div class="mpicker-overlay" id="mpicker-overlay" onclick="handleMpickerOverlayClick(event)">
+  <div class="mpicker-modal" id="mpicker-modal">
+    <div class="mpicker-header">
+      <span>⚔️</span>
+      <div class="mpicker-title">自定义招式</div>
+      <button class="mpicker-close" onclick="closeMovePicker()" title="关闭 (ESC)">✕</button>
+    </div>
+    <div class="mpicker-search-row">
+      <input class="mpicker-input" id="mpicker-input" type="text" placeholder="搜索招式名（中/英/拼音首字母）…" oninput="movePickerSearch(this.value)" autocomplete="off" />
+    </div>
+    <div class="mpicker-selected-row" id="mpicker-selected-row">
+      <span class="mpicker-sel-label">已选：</span>
+      <span class="mpicker-sel-empty" id="mpicker-sel-empty">尚未选择任何招式</span>
+    </div>
+    <div class="mpicker-list" id="mpicker-list">
+      <div class="mpicker-hint">输入关键词搜索招式</div>
+    </div>
+    <div class="mpicker-footer">
+      <span class="mpicker-count" id="mpicker-count">已选 0 / 4</span>
+      <button class="mpicker-confirm" id="mpicker-confirm" onclick="movePickerConfirm()" disabled>确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 自定义道具选择器 ─── -->
+<div class="ipk-overlay" id="ipk-overlay" onclick="handleIpkOverlayClick(event)">
+  <div class="ipk-modal" id="ipk-modal">
+    <div class="ipk-header">
+      <span>🎒</span>
+      <div class="ipk-title">自定义道具</div>
+      <button class="ipk-close" onclick="closeItemPicker()" title="关闭 (ESC)">✕</button>
+    </div>
+    <div class="ipk-search-row">
+      <input class="ipk-input" id="ipk-input" type="text" placeholder="搜索道具名（中/英/拼音首字母）…" oninput="itemPickerSearch(this.value)" autocomplete="off" />
+    </div>
+    <div class="ipk-selected-row" id="ipk-selected-row">
+      <span class="ipk-sel-label">已选：</span>
+      <span class="ipk-sel-empty" id="ipk-sel-empty">尚未选择道具</span>
+    </div>
+    <div class="ipk-list" id="ipk-list">
+      <div class="ipk-hint">输入关键词搜索道具</div>
+    </div>
+    <div class="ipk-footer">
+      <button class="ipk-confirm" id="ipk-confirm" onclick="itemPickerConfirm()" disabled>确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 详情弹窗 ─── -->
+<div class="detail-overlay" id="detail-overlay" onclick="handleOverlayClick(event)">
+  <div class="detail-modal" id="detail-modal">
+    <div class="detail-header">
+      <span class="detail-icon" id="detail-icon">📦</span>
+      <div style="flex:1;min-width:0">
+        <div class="detail-title" id="detail-title">详情</div>
+        <div class="detail-subtitle" id="detail-subtitle"></div>
+      </div>
+      <button class="detail-close" onclick="closeDetail()" title="关闭 (ESC)">✕</button>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 全局状态
+// ============================================================
+const API = '';  // 同源
+const IMG = '/img/res/';
+
+let pkList = [];       // pokemon list
+let moveCache = {};    // id -> move data
+let abilityCache = {}; // id -> ability data
+let itemCache = {};    // id -> item data
+let typeHit = {};      // 攻击方类型 -> 防御方类型 -> 倍率
+let natureList = [];
+let abilityNameToId = {}; // 特性名字 -> id 映射
+
+// 场上精灵：slots[team][index] = { pkData, battleData, selectedMoves[], tera, teraType }
+const slots = { my: [null, null], opp: [null, null] };
+const teraActive = { my: [false, false], opp: [false, false] };
+
+// 各槽位独立的赛季选择（null = 使用最新有数据的赛季）
+const slotSeasons = { my: [null, null], opp: [null, null] };
+// 各槽位独立的 NatDex 格式选择（null = 使用全局 currentNatdexFormat）
+const slotNatdexFormats = { my: [null, null], opp: [null, null] };
+
+let seasonsList = [];      // 赛季列表缓存
+let currentSeason = null;  // 仅用于"全部同步"
+let currentRule = 1;
+let currentLevel = 50;
+
+// ─── 数据模板（与级别对战完全隔离）───
+// 'season' = 级别对战（1-39赛季）| 'natdex' = Smogon NatDex
+let dataTemplate = 'season';
+let natdexFormatsList = [];   // NatDex 格式列表
+let currentNatdexFormat = 'nationaldex';
+let currentNatdexRating = 1760;
+
+// ============================================================
+// 初始化
+// ============================================================
+async function init() {
+  [pkList, typeHit, natureList] = await Promise.all([
+    fetch('/api/pokemon/list').then(r=>r.json()),
+    fetch('/api/type/hit').then(r=>r.json()),
+    fetch('/api/ability/list').then(r=>r.json()).then(d => d)
+  ]);
+
+  // 预建 Mega 进化石索引
+  buildMegaStoneMap();
+
+  // 加载赛季列表
+  const seasons = await fetch('/api/season/list').then(r=>r.json());
+  seasonsList = seasons;
+  const sel = document.getElementById('season-select');
+  sel.innerHTML = '';
+  seasons.forEach((s,i) => {
+    const opt = document.createElement('option');
+    opt.value = s.no;
+    opt.textContent = `第${s.no}赛季 ${s.name||''}`;
+    if (i === 0) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  currentSeason = seasons[0]?.no;
+
+  // 顶部"全部同步"按钮
+  sel.onchange = () => { currentSeason = parseInt(sel.value); };
+  document.getElementById('sync-all-btn').onclick = () => {
+    const v = parseInt(sel.value);
+    slotSeasons.my[0] = v; slotSeasons.my[1] = v;
+    slotSeasons.opp[0] = v; slotSeasons.opp[1] = v;
+    refreshAllBattleData();
+  };
+  document.getElementById('rule-select').onchange = e => { currentRule = parseInt(e.target.value); refreshAllBattleData(); };
+  document.getElementById('level-select').onchange = e => { currentLevel = parseInt(e.target.value); recalc(); };
+
+  // 加载 Smogon NatDex 格式列表（独立于赛季）
+  const ndFormats = await fetch('/api/smogon/natdex/formats').then(r=>r.json()).catch(()=>[]);
+  natdexFormatsList = ndFormats;
+  const ndFmtSel = document.getElementById('natdex-format-select');
+  ndFmtSel.innerHTML = '';
+  ndFormats.forEach((f, i) => {
+    const opt = document.createElement('option');
+    opt.value = f.format;
+    // 格式名中文化
+    const fmtNames = {
+      'nationaldex': '全国图鉴OU',
+      'nationaldexdoubles': '全国图鉴双打',
+      'nationaldexubers': '全国图鉴Ubers',
+      'nationaldexuu': '全国图鉴UU',
+      'nationaldexmonotype': '全国图鉴单一属性',
+      'nationaldex1v1': '全国图鉴1v1',
+      'nationaldexubersuu': '全国图鉴Ubers UU',
+      'nationaldexru': '全国图鉴RU',
+      'nationaldexdoublesubers': '全国图鉴双打Ubers',
+    };
+    opt.textContent = `${fmtNames[f.format] || f.format} (${f.date})`;
+    if (i === 0) { opt.selected = true; currentNatdexFormat = f.format; }
+    ndFmtSel.appendChild(opt);
+  });
+  ndFmtSel.onchange = () => { currentNatdexFormat = ndFmtSel.value; refreshAllBattleData(); };
+
+  const ndRatingSel = document.getElementById('natdex-rating-select');
+  ndRatingSel.onchange = () => { currentNatdexRating = parseInt(ndRatingSel.value); refreshAllBattleData(); };
+
+  document.getElementById('natdex-refresh-btn').onclick = () => refreshAllBattleData();
+
+  // 构建特性名字 -> ID 映射，用于 fallback 渲染时通过名字找 ID
+  const abilityListData = await fetch('/api/ability/list').then(r=>r.json()).catch(()=>[]);
+  abilityListData.forEach(a => { if (a.name && a.id !== undefined) abilityNameToId[a.name] = a.id; });
+}
+
+// ============================================================
+// 数据模板切换（级别对战 ↔ Smogon NatDex）
+// ============================================================
+function switchTemplate(tpl) {
+  dataTemplate = tpl;
+  // 切换按钮高亮
+  document.getElementById('tpl-season-btn').classList.toggle('active', tpl === 'season');
+  document.getElementById('tpl-natdex-btn').classList.toggle('active', tpl === 'natdex');
+  // 切换专属控件显示
+  document.getElementById('tpl-season-group').classList.toggle('hidden', tpl === 'natdex');
+  document.getElementById('tpl-natdex-group').classList.toggle('visible', tpl === 'natdex');
+  // 切换到 NatDex 时重置每槽格式为全局格式（null = 跟随全局）
+  if (tpl === 'natdex') {
+    slotNatdexFormats.my[0] = null;
+    slotNatdexFormats.my[1] = null;
+    slotNatdexFormats.opp[0] = null;
+    slotNatdexFormats.opp[1] = null;
+  }
+  // 刷新所有槽位的对战数据（不重新拉宝可梦基础数据）
+  refreshAllBattleData();
+}
+
+// ============================================================
+// 搜索 / 自动补全
+// ============================================================
+function handleSearch(input, idx, team) {
+  const q = input.value.trim().toLowerCase();
+  const ac = document.getElementById(`ac-${team}-${idx}`);
+  if (!q) { ac.classList.remove('show'); return; }
+
+  const results = pkList.filter(p =>
+    p.name.includes(q) || p.enName.toLowerCase().includes(q) ||
+    (p.jpName && p.jpName.includes(q))
+  ).slice(0, 30);
+
+  ac.innerHTML = results.map(p => `
+    <div class="autocomplete-item" onmousedown="selectPokemon(${p.id},${p.formIndex||0},${idx},'${team}')">
+      <img src="${IMG}${p.image?.normal}" onerror="this.src=''" loading="lazy">
+      <span class="ac-num">#${String(p.id).padStart(4,'0')}</span>
+      <span>${p.name}</span>
+      ${p.formName && p.formName !== p.name ? `<span style="color:var(--text3);font-size:11px">${p.formName}</span>` : ''}
+    </div>
+  `).join('');
+  ac.classList.add('show');
+}
+
+function showAC(input, idx, team) {
+  if (input.value.trim()) handleSearch(input, idx, team);
+}
+function hideAC(idx, team) {
+  setTimeout(() => document.getElementById(`ac-${team}-${idx}`).classList.remove('show'), 200);
+}
+
+// ============================================================
+// 选择精灵
+// ============================================================
+async function selectPokemon(id, formIndex, idx, team) {
+  document.getElementById(`ac-${team}-${idx}`).classList.remove('show');
+  document.getElementById(`card-${team}-${idx}`).classList.remove('loaded');
+
+  // 获取详细数据
+  const pkDetail = await fetch(`/api/pokemon/${id}`).then(r=>r.json()).catch(()=>null);
+  if (!pkDetail) return;
+
+  // 找对应 form 的种族值（formIndex 现在直接是数字）
+  const formIdx = typeof formIndex === 'number' ? formIndex : (parseInt(formIndex) || 0);
+  // forms 数组用 formIndex 字段匹配（而非数组下标），因为有些宝可梦 forms 顺序不对齐
+  const form = pkDetail.forms?.find(f => f.formIndex === formIdx) || pkDetail.forms?.[formIdx] || pkDetail.forms?.[0] || {};
+  let statData = pkDetail.stats?.find(s => s.name === form.statName) || pkDetail.stats?.[0];
+  const stats = statData?.data || { hp:50, attack:50, defense:50, specialAttack:50, specialDefense:50, speed:50 };
+
+  // 当前 form 信息
+  const types = form.types || ['一般'];
+  const abilities = form.abilities || [];
+
+  // 获取对战数据，根据当前数据模板走不同 API
+  let bd = null;
+  let moves = [], allItems = [], nature = null, ability = null, allAbilities = [];
+
+  if (dataTemplate === 'natdex') {
+    // ── Smogon NatDex 模式（完全独立，不调用 season API）──
+    const slotFmt = slotNatdexFormats[team][idx] || currentNatdexFormat;
+    const ndList = await fetch(
+      `/api/smogon/natdex/pokemon/${id}?form=${formIdx}&format=${slotFmt}&rating=${currentNatdexRating}`
+    ).then(r=>r.json()).catch(()=>[]);
+
+    const ndEntry = ndList[0] || null;  // 取最新一期
+    if (ndEntry?.detail) {
+      const det = ndEntry.detail;
+      bd = {
+        template: 'natdex',
+        date: ndEntry.date,
+        format: ndEntry.format,
+        rating: ndEntry.rating,
+        rank: ndEntry.rank,
+        usage: ndEntry.usage,
+        detail: det
+      };
+      // 招式（最多10条）
+      moves = (det.move || []).slice(0, 10);
+      // 道具
+      allItems = (det.item || []).slice(0, 6);
+      // 特性
+      for (const ab of (det.ability || []).slice(0, 3)) {
+        const abData = await loadAbility(ab.id);
+        allAbilities.push({ data: abData, val: ab.val });
+      }
+      ability = allAbilities[0]?.data || null;
+      // 性格（NatDex detail 用 spread[].id 表示性格，取第一个）
+      const topSpread = det.spread?.[0];
+      if (topSpread?.id !== undefined) {
+        nature = await fetch('/api/nature/' + topSpread.id).then(r=>r.json()).catch(()=>null)
+               || { id: topSpread.id };
+      }
+      // 加载招式数据
+      for (const mv of moves) {
+        if (!moveCache[mv.id]) {
+          const md = await fetch(`/api/move/${mv.id}`).then(r=>r.json()).catch(()=>null);
+          if (md) moveCache[mv.id] = md;
+        }
+      }
+      // 加载道具数据
+      for (const it of allItems) {
+        if (!itemCache[it.id]) {
+          const d = await fetch(`/api/item/${it.id}`).then(r=>r.json()).catch(()=>null);
+          if (d) itemCache[it.id] = d;
+        }
+      }
+    }
+  } else {
+    // ── 级别对战模式（原有逻辑，与 NatDex 完全隔离）──
+    const bdList = await fetch(`/api/season/pokemon/${id}?form=${formIdx}`).then(r=>r.json()).catch(()=>[]);
+    const ruleStr = String(currentRule);
+    const preferSeason = slotSeasons[team][idx];
+    const bdEntry = (preferSeason
+      ? bdList.find(x => x.seasonNo === preferSeason && x.details && x.details[ruleStr])
+        || bdList.find(x => x.seasonNo === preferSeason)
+      : null)
+      || bdList.find(x => x.details && x.details[ruleStr]) || bdList[0] || null;
+    bd = bdEntry ? {
+      template: 'season',
+      season: bdEntry.seasonNo,
+      seasonName: bdEntry.seasonName,
+      rule: currentRule,
+      detail: bdEntry.details?.[ruleStr] || bdEntry.details?.[0] || null
+    } : null;
+
+    if (bd?.detail) {
+      const det = bd.detail;
+      moves = (det.info?.moves || []).slice(0, 10);
+      allItems = (det.info?.items || []).slice(0, 4);
+      const topNature = det.info?.natures?.[0];
+      const rawAbilities = det.info?.abilities || [];
+      for (const ab of rawAbilities) {
+        const abData = await loadAbility(ab.id);
+        allAbilities.push({ data: abData, val: ab.val });
+      }
+      ability = allAbilities[0]?.data || null;
+      if (topNature) {
+        nature = await fetch('/api/nature/'+topNature.id).then(r=>r.json()).catch(()=>null)
+               || { id: topNature.id };
+      }
+      for (const mv of moves) {
+        if (!moveCache[mv.id]) {
+          const md = await fetch(`/api/move/${mv.id}`).then(r=>r.json()).catch(()=>null);
+          if (md) moveCache[mv.id] = md;
+        }
+      }
+      for (const it of allItems) {
+        if (!itemCache[it.id]) {
+          const d = await fetch(`/api/item/${it.id}`).then(r=>r.json()).catch(()=>null);
+          if (d) itemCache[it.id] = d;
+        }
+      }
+    }
+  }
+
+  // 如果该规则没数据，用主要招式（至少让用户可以手动推算）
+  if (!moves.length && pkDetail.itemMoves) {
+    moves = pkDetail.itemMoves.slice(0, 10).map((m,i) => ({ id: m, val: '?' }));
+    for (const mv of moves) {
+      if (!moveCache[mv.id]) {
+        const md = await fetch(`/api/move/${mv.id}`).then(r=>r.json()).catch(()=>null);
+        if (md) moveCache[mv.id] = md;
+      }
+    }
+  }
+
+  // ── Mega 进化石自动匹配 ──
+  // 当宝可梦为 Mega 形态且无道具数据时，自动填入对应进化石
+  if (form.isMega && !allItems.length) {
+    const megaStone = findMegaStone(pkDetail.name, form.showName);
+    if (megaStone) {
+      // 加载进化石详情到 itemCache
+      if (!itemCache[megaStone.id]) {
+        const d = await fetch(`/api/item/${megaStone.id}`).then(r=>r.json()).catch(()=>null);
+        if (d) itemCache[megaStone.id] = d;
+      }
+      allItems = [{ id: megaStone.id, val: '100' }];
+    }
+  }
+
+  // 选中的道具（默认第一个）
+  const selectedItem = allItems[0] ? (itemCache[allItems[0].id] || { id: allItems[0].id }) : null;
+
+  // 存储状态
+  slots[team][idx] = {
+    id, formIndex: formIdx, pkDetail, form, types, stats, abilities,
+    battleData: bd,
+    moves,           // [{id,val}] 最多10条
+    allItems,        // [{id,val}] 所有道具
+    allAbilities,    // [{data, val}] 所有特性含使用率
+    item: selectedItem,
+    selectedItem: allItems[0]?.id || null,
+    nature: nature || null,
+    ability: ability || abilities[0] || null,
+    tera: false,
+    teraType: null,
+    // 默认选中前4条招式参与计算
+    selectedMoves: moves.slice(0, 4).map(m => m.id),
+  };
+  teraActive[team][idx] = false;
+
+  renderSlot(team, idx);
+  recalc();
+}
+
+// ============================================================
+// Mega 进化石匹配
+// ============================================================
+
+// 预建进化石索引：{ "宝可梦基础名": [{id, name, suffix}] }
+let megaStoneMap = null;
+
+async function buildMegaStoneMap() {
+  if (megaStoneMap) return;
+  const itemList = await fetch('/api/item/list').then(r=>r.json()).catch(()=>[]);
+  megaStoneMap = {};
+  for (const it of itemList) {
+    if (it.primaryType !== '超级石') continue;
+    // 进化石名格式："沙奈朵进化石"、"喷火龙进化石Ｘ"、"喷火龙进化石Ｙ"
+    const m = it.name.match(/^(.+?)进化石(.*)$/);
+    if (!m) continue;
+    const baseName = m[1];  // 如 "沙奈朵"、"喷火龙"
+    const suffix = m[2];    // 如 ""、"Ｘ"、"Ｙ"
+    if (!megaStoneMap[baseName]) megaStoneMap[baseName] = [];
+    megaStoneMap[baseName].push({ id: it.id, name: it.name, suffix });
+  }
+}
+
+/**
+ * 根据宝可梦基础名和 showName 查找对应进化石
+ * @param {string} baseName - 宝可梦基础名，如 "沙奈朵"
+ * @param {string} showName - Mega 形态展示名，如 "超级沙奈朵"、"超级喷火龙Ｘ"
+ * @returns {{id, name}|null}
+ */
+function findMegaStone(baseName, showName) {
+  if (!megaStoneMap) return null;
+  const candidates = megaStoneMap[baseName];
+  if (!candidates || !candidates.length) return null;
+
+  // 只有1个进化石 → 直接返回
+  if (candidates.length === 1) return candidates[0];
+
+  // 多个进化石（如喷火龙有Ｘ和Ｙ）→ 根据 showName 后缀匹配
+  // showName 格式："超级喷火龙Ｘ" → 后缀 "Ｘ"
+  const megaSuffix = showName.replace(/^超级/, '').replace(baseName, '');
+  if (megaSuffix) {
+    const match = candidates.find(c => c.suffix === megaSuffix);
+    if (match) return match;
+  }
+
+  // 后缀没匹配到 → 返回第一个
+  return candidates[0];
+}
+
+async function loadItem(id) {
+  if (!itemCache[id]) {
+    const d = await fetch(`/api/item/${id}`).then(r=>r.json()).catch(()=>null);
+    if (d) itemCache[id] = d;
+  }
+  return itemCache[id] || null;
+}
+
+async function loadAbility(id) {
+  if (!abilityCache[id]) {
+    const d = await fetch(`/api/ability/${id}`).then(r=>r.json()).catch(()=>null);
+    if (d) abilityCache[id] = d;
+  }
+  return abilityCache[id] || null;
+}
+
+// ============================================================
+// 渲染精灵槽
+// ============================================================
+function renderSlot(team, idx) {
+  const s = slots[team][idx];
+  if (!s) return;
+
+  document.getElementById(`card-${team}-${idx}`).classList.add('loaded');
+
+  // ── 形态切换按钮 ──
+  renderFormTabs(team, idx);
+
+  // 图片
+  const imgEl = document.getElementById(`img-${team}-${idx}`);
+  imgEl.src = s.form.image?.normal ? IMG + s.form.image.normal : '';
+  imgEl.onerror = () => imgEl.src = '';
+
+  // 名字
+  document.getElementById(`name-${team}-${idx}`).textContent = s.form.showName || s.form.name || s.pkDetail.name;
+
+  // 类型
+  const typesEl = document.getElementById(`types-${team}-${idx}`);
+  typesEl.innerHTML = s.types.map(t => `<span class="type-badge type-${t}">${t}</span>`).join('');
+
+  // 太晶化按钮
+  const teraBtn = document.getElementById(`tera-${team}-${idx}`);
+  teraBtn.className = 'tera-btn' + (teraActive[team][idx] ? ' active' : '');
+  if (teraActive[team][idx] && s.teraType) {
+    teraBtn.textContent = `🔮 ${s.teraType}太晶`;
+  } else {
+    teraBtn.textContent = '🔮 太晶化';
+  }
+
+  // ── 种族值条 ──
+  renderStatsBlock(team, idx);
+
+  // ── 类型相克 ──
+  renderResistBlock(team, idx);
+
+  // ── 道具/性格/特性 ──
+  const metaEl = document.getElementById(`meta-${team}-${idx}`);
+  const bd = s.battleData;
+  const bdDetail = bd?.template === 'natdex' ? bd.detail : bd?.detail;
+  const natureName = (() => {
+    if (bd?.template === 'natdex') {
+      // NatDex：性格来自 spread[0].id
+      const sid = bdDetail?.spread?.[0]?.id;
+      return getNatureName(sid);
+    }
+    return getNatureName(bdDetail?.info?.natures?.[0]?.id);
+  })();
+
+  let metaFirstRowHTML = '';
+  if (bd?.template === 'natdex' || dataTemplate === 'natdex') {
+    // NatDex 模式：显示每槽独立格式选择器 + 使用率/排名
+    const ndFmtSelectId = `slot-natdex-fmt-${team}-${idx}`;
+    const slotFmtVal = slotNatdexFormats[team][idx] || currentNatdexFormat;
+    const fmtNames = {
+      'nationaldex': '全国图鉴OU', 'nationaldexdoubles': '全国图鉴双打',
+      'nationaldexubers': '全国图鉴Ubers', 'nationaldexuu': '全国图鉴UU',
+      'nationaldexmonotype': '全国图鉴单属', 'nationaldex1v1': '全国图鉴1v1',
+      'nationaldexubersuu': '全国图鉴UbersUU', 'nationaldexru': '全国图鉴RU',
+      'nationaldexdoublesubers': '全国图鉴双打Ubers',
+    };
+    // 构建格式下拉选项（基于全局 natdexFormatsList，fallback 到固定列表）
+    const fmtOptions = natdexFormatsList.length
+      ? natdexFormatsList.map(f => {
+          const sel = (slotFmtVal === f.format) ? ' selected' : '';
+          return `<option value="${f.format}"${sel}>${fmtNames[f.format] || f.format} (${f.date})</option>`;
+        }).join('')
+      : Object.entries(fmtNames).map(([k, v]) => {
+          const sel = (slotFmtVal === k) ? ' selected' : '';
+          return `<option value="${k}"${sel}>${v}</option>`;
+        }).join('');
+    const usageTxt = bd?.usage ? `${bd.usage}%` : '—';
+    const rankTxt = bd?.rank ? `#${bd.rank}` : '—';
+    metaFirstRowHTML = `
+      <div class="pk-meta-row pk-meta-row--season">
+        <span class="pk-meta-label">🌐 格式</span>
+        <select class="slot-season-sel" id="${ndFmtSelectId}" style="max-width:130px">${fmtOptions}</select>
+        ${bd?.usage ? `<span class="season-tag" style="color:var(--green);margin-left:4px">使用率 ${usageTxt}</span>` : ''}
+        ${bd?.rank ? `<span class="season-tag" style="margin-left:4px">排名 ${rankTxt}</span>` : ''}
+        ${bd?.date ? `<span class="season-tag" style="color:var(--text3);margin-left:4px">${bd.date}</span>` : ''}
+      </div>
+    `;
+  } else {
+    // 级别对战模式：显示赛季选择器
+    const slotSeasonVal = slotSeasons[team][idx];
+    const seasonSelectId = `slot-season-${team}-${idx}`;
+    const seasonOptionsHTML = seasonsList.length
+      ? seasonsList.map(sv => {
+          const sel = (slotSeasonVal === sv.no) ? ' selected' : '';
+          return `<option value="${sv.no}"${sel}>第${sv.no}赛季${sv.name ? ' '+sv.name : ''}</option>`;
+        }).join('')
+      : `<option value="">--</option>`;
+    const actualSeason = bd?.season;
+    const seasonMatchNote = (slotSeasonVal && actualSeason && slotSeasonVal !== actualSeason)
+      ? `<span class="season-tag" style="color:#f59e0b">↩第${actualSeason}季</span>` : '';
+    metaFirstRowHTML = `
+      <div class="pk-meta-row pk-meta-row--season">
+        <span class="pk-meta-label">赛季</span>
+        <select class="slot-season-sel" id="${seasonSelectId}">${seasonOptionsHTML}</select>
+        ${seasonMatchNote}
+      </div>
+    `;
+  }
+
+  // 所有特性（带使用率），可点击
+  let abilitiesHTML = '';
+  if (s.allAbilities?.length) {
+    abilitiesHTML = s.allAbilities.map(ab => {
+      const abName = ab.data?.name || `特性#${ab.data?.id}`;
+      const abId   = ab.data?.id !== undefined ? ab.data.id : abilityNameToId[ab.data?.name];
+      const pct    = ab.val ? `<span class="ability-pct">${parseFloat(ab.val).toFixed(0)}%</span>` : '';
+      const nameEl = abId !== undefined
+        ? `<span class="clickable-detail" onclick="showAbilityDetail(${abId})">${abName}</span>`
+        : `<span>${abName}</span>`;
+      return `<span class="ability-tag">${nameEl}${pct}</span>`;
+    }).join('');
+  } else {
+    // fallback：只有图鉴基础特性，无使用率
+    // form.abilities 只有 {name, isHidden}，通过 abilityNameToId 查 id
+    const fallbackAbilities = s.abilities || [];
+    abilitiesHTML = fallbackAbilities.map(ab => {
+      const abName = ab.name || `特性#${ab.id}`;
+      const abId = ab.id !== undefined ? ab.id : abilityNameToId[ab.name];
+      const hiddenTag = ab.isHidden ? `<span style="color:var(--text3);font-size:9px">隐</span>` : '';
+      return abId !== undefined
+        ? `<span class="ability-tag"><span class="clickable-detail" onclick="showAbilityDetail(${abId})">${abName}</span>${hiddenTag}</span>`
+        : `<span class="ability-tag">${abName}${hiddenTag}</span>`;
+    }).join('') || '<span style="color:var(--text3)">未知</span>';
+  }
+
+  // 性格（可点击）
+  const natureId = (() => {
+    if (bd?.template === 'natdex') return bdDetail?.spread?.[0]?.id;
+    return bdDetail?.info?.natures?.[0]?.id;
+  })();
+  const natureClickable = natureId !== undefined
+    ? `<span class="clickable-detail" onclick="showNatureDetail(${natureId})">${natureName}</span>`
+    : `<span class="pk-meta-val">${natureName}</span>`;
+
+  metaEl.innerHTML = `
+    ${metaFirstRowHTML}
+    <div class="pk-meta-row pk-meta-row--abilities"><span class="pk-meta-label">特性</span><div class="abilities-wrap">${abilitiesHTML}</div></div>
+    <div class="pk-meta-row pk-meta-row--nature"><span class="pk-meta-label">性格</span>${natureClickable}</div>
+  `;
+
+  // 绑定槽位赛季选择器事件（仅级别对战模式）
+  if (bd?.template !== 'natdex' && dataTemplate !== 'natdex') {
+    const seasonSelectId = `slot-season-${team}-${idx}`;
+    const seasonSelEl = document.getElementById(seasonSelectId);
+    if (seasonSelEl) {
+      seasonSelEl.onchange = () => {
+        slotSeasons[team][idx] = parseInt(seasonSelEl.value);
+        refreshSlotBattleData(team, idx);
+      };
+    }
+  }
+
+  // 绑定每槽 NatDex 格式选择器事件
+  if (dataTemplate === 'natdex') {
+    const ndFmtSelectId = `slot-natdex-fmt-${team}-${idx}`;
+    const ndFmtSelEl = document.getElementById(ndFmtSelectId);
+    if (ndFmtSelEl) {
+      ndFmtSelEl.onchange = () => {
+        slotNatdexFormats[team][idx] = ndFmtSelEl.value;
+        refreshSlotBattleData(team, idx);
+      };
+    }
+  }
+
+
+  // ── 道具选择列表 ──
+  renderItemsList(team, idx);
+
+  // ── 招式列表 ──
+  renderMoveList(team, idx);
+
+  // ── 灵感备注 ──
+  renderNotes(team, idx);
+}
+
+// ============================================================
+// 灵感备注功能
+// ============================================================
+
+/** 生成 localStorage key：按宝可梦 id+formIndex 绑定，换场次也保留 */
+function notesKey(team, idx) {
+  const s = slots[team][idx];
+  if (!s) return null;
+  return `pk_notes_${s.id}_${s.formIndex}`;
+}
+
+/** 读取备注文本 */
+function loadNoteText(team, idx) {
+  const k = notesKey(team, idx);
+  return k ? (localStorage.getItem(k) || '') : '';
+}
+
+/** 保存备注文本 */
+function saveNoteText(team, idx, text) {
+  const k = notesKey(team, idx);
+  if (!k) return;
+  if (text.trim()) {
+    localStorage.setItem(k, text);
+  } else {
+    localStorage.removeItem(k);
+  }
+}
+
+/** 渲染备注区（挂载事件） */
+function renderNotes(team, idx) {
+  const el = document.getElementById(`notes-${team}-${idx}`);
+  if (!el) return;
+
+  const s = slots[team][idx];
+  if (!s) { el.innerHTML = ''; return; }
+
+  const pkName = s.form?.showName || s.form?.name || s.pkDetail?.name || '备注';
+  const savedText = loadNoteText(team, idx);
+  const hasNote = savedText.trim().length > 0;
+  const toggleId = `notes-toggle-${team}-${idx}`;
+  const bodyId   = `notes-body-${team}-${idx}`;
+  const taId     = `notes-ta-${team}-${idx}`;
+
+  el.innerHTML = `
+    <div class="slot-notes-toggle ${hasNote ? 'has-note' : ''}" id="${toggleId}" onclick="toggleNotes('${team}',${idx})">
+      <span class="notes-icon">💡</span>
+      <span class="notes-label">${hasNote ? `我的想法 · ${savedText.trim().slice(0,20)}${savedText.trim().length>20?'…':''}` : '记录灵感想法'}</span>
+      <span class="notes-chevron">▼</span>
+    </div>
+    <div class="slot-notes-body" id="${bodyId}">
+      <textarea class="slot-notes-textarea" id="${taId}"
+        placeholder="随手记录你的想法、策略分析、对战心得……（自动保存）"
+        oninput="onNotesInput('${team}',${idx},this)"
+      >${escHtml(savedText)}</textarea>
+      <div class="slot-notes-foot">
+        <span id="notes-cnt-${team}-${idx}" style="color:var(--text3)">${savedText.length} 字</span>
+        <button class="slot-notes-clear" onclick="clearNotes('${team}',${idx})" title="清空备注">🗑 清空</button>
+      </div>
+    </div>
+  `;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/** 展开/收起备注区 */
+function toggleNotes(team, idx) {
+  const toggle = document.getElementById(`notes-toggle-${team}-${idx}`);
+  const body   = document.getElementById(`notes-body-${team}-${idx}`);
+  if (!toggle || !body) return;
+  const open = toggle.classList.toggle('open');
+  body.classList.toggle('open', open);
+  if (open) {
+    const ta = document.getElementById(`notes-ta-${team}-${idx}`);
+    if (ta) ta.focus();
+  }
+}
+
+/** 实时输入：保存 + 刷新标题 */
+function onNotesInput(team, idx, ta) {
+  const text = ta.value;
+  saveNoteText(team, idx, text);
+  // 更新字数
+  const cntEl = document.getElementById(`notes-cnt-${team}-${idx}`);
+  if (cntEl) cntEl.textContent = `${text.length} 字`;
+  // 更新 toggle 标签
+  const toggle = document.getElementById(`notes-toggle-${team}-${idx}`);
+  const label  = toggle?.querySelector('.notes-label');
+  if (label) {
+    const trimmed = text.trim();
+    if (trimmed) {
+      toggle.classList.add('has-note');
+      label.textContent = `我的想法 · ${trimmed.slice(0,20)}${trimmed.length>20?'…':''}`;
+    } else {
+      toggle.classList.remove('has-note');
+      label.textContent = '记录灵感想法';
+    }
+  }
+}
+
+/** 清空备注 */
+function clearNotes(team, idx) {
+  const ta = document.getElementById(`notes-ta-${team}-${idx}`);
+  if (ta) {
+    ta.value = '';
+    onNotesInput(team, idx, ta);
+  }
+}
+
+// ── 形态切换 ──
+function renderFormTabs(team, idx) {
+  const s = slots[team][idx];
+  const tabsEl = document.getElementById(`formtabs-${team}-${idx}`);
+  if (!s || !s.pkDetail) { tabsEl.innerHTML = ''; return; }
+
+  const forms = s.pkDetail.forms || [];
+  // 只有多于一个形态时才显示
+  if (forms.length <= 1) { tabsEl.innerHTML = ''; return; }
+
+  const IMG_BASE = '/img/res/';
+  tabsEl.innerHTML = forms.map(f => {
+    const isActive = f.formIndex === s.formIndex;
+    const label = f.showName || f.name || `形态${f.formIndex}`;
+    const imgSrc = f.image?.normal ? `${IMG_BASE}${f.image.normal}` : '';
+    return `<div class="form-tab ${isActive ? 'active' : ''}" onclick="switchForm(${s.id},${f.formIndex},${idx},'${team}')">
+      ${imgSrc ? `<img src="${imgSrc}" onerror="this.style.display='none'">` : ''}
+      <span>${label}</span>
+    </div>`;
+  }).join('');
+}
+
+// 切换形态（重新 select）
+async function switchForm(id, formIndex, idx, team) {
+  // 保留搜索框当前值
+  await selectPokemon(id, formIndex, idx, team);
+}
+
+// ── 种族值条 ──
+function renderStatsBlock(team, idx) {
+  const s = slots[team][idx];
+  const el = document.getElementById(`statsblock-${team}-${idx}`);
+  if (!s) { el.innerHTML = ''; return; }
+
+  const st = s.stats;
+  const realSt = getStats(s);
+  const total = st.hp + st.attack + st.defense + st.specialAttack + st.specialDefense + st.speed;
+
+  const STAT_META = [
+    { key: 'hp',            label: 'HP',  color: '#f87171', max: 255 },
+    { key: 'attack',        label: '攻击', color: '#fb923c', max: 190 },
+    { key: 'defense',       label: '防御', color: '#fbbf24', max: 250 },
+    { key: 'specialAttack', label: '特攻', color: '#60a5fa', max: 194 },
+    { key: 'specialDefense',label: '特防', color: '#4ade80', max: 250 },
+    { key: 'speed',         label: '速度', color: '#a78bfa', max: 200 },
+  ];
+
+  const rows = STAT_META.map(m => {
+    const base = st[m.key] || 0;
+    const real = realSt[m.key] || 0;
+    const pct = Math.min(100, (base / m.max) * 100);
+    return `<div class="stat-bar-row">
+      <span class="stat-bar-label">${m.label}</span>
+      <span class="stat-bar-val">${base}</span>
+      <div class="stat-bar-wrap"><div class="stat-bar-fill" style="width:${pct}%;background:${m.color}"></div></div>
+      <span class="stat-bar-real">${real}</span>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = `<div class="stats-block">
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:4px">
+      <span>种族值 <span style="color:var(--text2);font-size:10px">(基础 / 实际)</span></span>
+      <span>总计 <span style="color:var(--accent2);font-weight:700">${total}</span></span>
+    </div>
+    ${rows}
+  </div>`;
+}
+
+// ── 类型相克 ──
+function renderResistBlock(team, idx) {
+  const s = slots[team][idx];
+  const el = document.getElementById(`resist-${team}-${idx}`);
+  if (!s) { el.innerHTML = ''; return; }
+
+  const defTypes = teraActive[team][idx] && s.teraType ? [s.teraType] : s.types;
+
+  const ALL_TYPES = ['一般','格斗','飞行','毒','地面','岩石','虫','幽灵','钢','火','水','草','电','超能力','冰','龙','恶','妖精'];
+
+  // 计算每个攻击属性对 defTypes 的倍率
+  const results = ALL_TYPES.map(atk => {
+    let eff = 1.0;
+    for (const dt of defTypes) {
+      const row = typeHit[atk];
+      if (row && row[dt] !== undefined) eff *= row[dt];
+    }
+    return { type: atk, eff };
+  });
+
+  // 按倍率分组，顺序：4× 2× ½× ¼× 0× （1×折叠）
+  const groups = [
+    { key: 'r-x4',   mul: '×4',  items: results.filter(r => r.eff >= 4) },
+    { key: 'r-x2',   mul: '×2',  items: results.filter(r => r.eff >= 2 && r.eff < 4) },
+    { key: 'r-half', mul: '×½',  items: results.filter(r => r.eff > 0.25 && r.eff < 1) },
+    { key: 'r-qtr',  mul: '×¼',  items: results.filter(r => r.eff <= 0.25 && r.eff > 0) },
+    { key: 'r-zero', mul: '×0',  items: results.filter(r => r.eff === 0) },
+  ];
+  const x1 = results.filter(r => r.eff === 1);
+
+  function badges(arr) {
+    return arr.map(r =>
+      `<span class="type-badge type-${r.type}" style="font-size:11px;padding:2px 6px;font-weight:600">${r.type}</span>`
+    ).join('');
+  }
+
+  const resistId = `resist-inner-${team}-${idx}`;
+
+  // 只渲染有内容的行
+  const rows = groups
+    .filter(g => g.items.length > 0)
+    .map(g => `
+      <div class="resist-row ${g.key}">
+        <span class="resist-mul">${g.mul}</span>
+        <div class="resist-badges">${badges(g.items)}</div>
+      </div>
+    `).join('');
+
+  // ×1 折叠行：按钮在前，内容在后
+  const x1Row = x1.length ? `
+    <div><span class="resist-toggle" onclick="toggleResistNormal('${resistId}')">＋ 普通效果(${x1.length})</span></div>
+    <div class="resist-row r-x1 resist-normal-row">
+      <span class="resist-mul">×1</span>
+      <div class="resist-badges">${badges(x1)}</div>
+    </div>
+  ` : '';
+
+  el.innerHTML = `<div class="resist-block" id="${resistId}">
+    <div class="resist-title" style="display:none">◇ 类型相克（受到的伤害）</div>
+    ${rows}
+    ${x1Row}
+  </div>`;
+}
+
+function toggleResistNormal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('show-all');
+  const btn = el.querySelector('.resist-toggle');
+  if (btn) btn.textContent = el.classList.contains('show-all') ? '− 收起普通效果' : `＋ 普通效果(${el.querySelectorAll('.resist-normal-row .type-badge').length})`;
+}
+
+// ── 道具选择列表 ──
+function renderItemsList(team, idx) {
+  const s = slots[team][idx];
+  const el = document.getElementById(`items-${team}-${idx}`);
+  if (!s || !s.allItems?.length) {
+    if (s) {
+      el.innerHTML = `
+        <div style="color:var(--text3);font-size:12px;padding:4px 0">暂无道具数据</div>
+        <button class="custom-move-btn" onclick="openItemPicker('${team}',${idx})">🎒 自定义道具</button>
+      `;
+    } else {
+      el.innerHTML = '';
+    }
+    return;
+  }
+
+  const listId = `items-list-${team}-${idx}`;
+  const html = [`
+    <button class="collapsible-btn open" id="items-btn-${team}-${idx}" onclick="toggleCollapse('items-btn-${team}-${idx}','${listId}')">
+      <span class="chevron">▶</span> 常用道具 <span style="color:var(--text3);margin-left:4px">${s.allItems.length}种</span>
+      <button class="custom-move-btn" style="margin-left:6px;padding:2px 7px;font-size:10px" onclick="event.stopPropagation();openItemPicker('${team}',${idx})">✏️ 自定义</button>
+    </button>
+    <div class="collapsible-content open" id="${listId}">
+  `];
+
+  for (const it of s.allItems) {
+    const itemData = itemCache[it.id];
+    const name = itemData?.name || `道具#${it.id}`;
+    const usage = parseFloat(it.val) || 0;
+    const isSelected = s.selectedItem === it.id;
+    html.push(`
+      <div class="item-option ${isSelected ? 'selected' : ''}" onclick="selectItem(${it.id},${idx},'${team}')">
+        <span class="item-dot"></span>
+        <span class="item-name clickable-detail" onclick="event.stopPropagation();showItemDetail(${it.id})">${name}</span>
+        <span class="item-usage">${usage.toFixed(0)}%</span>
+      </div>
+    `);
+  }
+  html.push('</div>');
+  el.innerHTML = html.join('');
+}
+
+function selectItem(itemId, idx, team) {
+  const s = slots[team][idx];
+  if (!s) return;
+  s.selectedItem = itemId;
+  s.item = itemCache[itemId] || { id: itemId };
+  renderItemsList(team, idx);
+  // 道具切换暂不重算（道具对伤害计算影响暂未实现）
+}
+
+function toggleCollapse(btnId, contentId) {
+  const btn = document.getElementById(btnId);
+  const content = document.getElementById(contentId);
+  if (!btn || !content) return;
+  btn.classList.toggle('open');
+  content.classList.toggle('open');
+}
+
+function renderMoveList(team, idx) {
+  const s = slots[team][idx];
+  const movesEl = document.getElementById(`moves-${team}-${idx}`);
+  if (!s || !s.moves.length) {
+    movesEl.innerHTML = `
+      <div style="color:var(--text3);font-size:12px;padding:4px 0">暂无招式数据</div>
+      <button class="custom-move-btn" onclick="openMovePicker('${team}',${idx})">⚔️ 自定义招式</button>
+    `;
+    return;
+  }
+
+  if (!s.selectedMoves) s.selectedMoves = s.moves.slice(0, 4).map(m => m.id);
+
+  const primaryMoves = s.moves.slice(0, 4);      // 常用前4
+  const extraMoves = s.moves.slice(4);            // 更多招式
+  const extraListId = `movextra-${team}-${idx}`;
+  const extraBtnId  = `movextra-btn-${team}-${idx}`;
+
+  function moveHTML(mv, extra) {
+    const md = moveCache[mv.id];
+    if (!md) return '';
+    const pwr = md.power && md.power !== '--' ? md.power : '—';
+    const isSelected = s.selectedMoves.includes(mv.id);
+    const usageStr = mv.val && mv.val !== '?' ? `${parseFloat(mv.val).toFixed(0)}%` : '';
+    return `
+      <div class="move-item ${isSelected ? 'selected' : ''}" onclick="toggleMove(${mv.id},${idx},'${team}')">
+        <span class="move-dot type-${md.type}"></span>
+        <span class="type-badge type-${md.type}" style="font-size:9px;padding:1px 4px;flex-shrink:0">${md.type}</span>
+        <span class="move-name clickable-detail" onclick="event.stopPropagation();showMoveDetail(${mv.id})" title="点击查看招式详情">${md.name}</span>
+        <span class="move-cat-icon cat-${md.category}" title="${md.category}">${md.category==='物理'?'物':md.category==='特殊'?'特':'变'}</span>
+        <span class="move-power">${pwr}</span>
+        ${usageStr ? `<span class="move-usage">${usageStr}</span>` : ''}
+      </div>
+    `;
+  }
+
+  const html = [`<div class="moves-title">常用招式 <span style="color:var(--text3);font-size:10px">（点击选择/取消参与计算）</span><button class="custom-move-btn" style="margin-left:6px;padding:2px 7px;font-size:10px" onclick="openMovePicker('${team}',${idx})">✏️ 自定义</button></div>`];
+  for (const mv of primaryMoves) html.push(moveHTML(mv, false));
+
+  if (extraMoves.length) {
+    const hasSelectedExtra = extraMoves.some(m => s.selectedMoves.includes(m.id));
+    html.push(`
+      <button class="collapsible-btn ${hasSelectedExtra ? 'open' : ''}" id="${extraBtnId}" onclick="toggleCollapse('${extraBtnId}','${extraListId}')">
+        <span class="chevron">▶</span> 更多招式 <span style="color:var(--text3);margin-left:4px">${extraMoves.length}个</span>
+      </button>
+      <div class="collapsible-content ${hasSelectedExtra ? 'open' : ''}" id="${extraListId}">
+    `);
+    for (const mv of extraMoves) html.push(moveHTML(mv, true));
+    html.push('</div>');
+  }
+
+  movesEl.innerHTML = html.join('');
+}
+
+function toggleMove(moveId, idx, team) {
+  const s = slots[team][idx];
+  if (!s) return;
+  if (!s.selectedMoves) s.selectedMoves = s.moves.map(m => m.id);
+  const i = s.selectedMoves.indexOf(moveId);
+  if (i >= 0) s.selectedMoves.splice(i, 1);
+  else s.selectedMoves.push(moveId);
+  renderMoveList(team, idx);
+  recalc();
+}
+
+// ============================================================
+// 自定义招式选择器 (Move Picker)
+// ============================================================
+
+let moveListAll = null;         // 全量招式列表（懒加载一次）
+let mpickerTeam = null;         // 当前操作的 team
+let mpickerIdx  = null;         // 当前操作的 idx
+let mpickerSelected = [];       // 当前已选招式 id 列表（最多4个）
+
+/** 打开招式选择器 */
+async function openMovePicker(team, idx) {
+  mpickerTeam = team;
+  mpickerIdx  = idx;
+  const s = slots[team][idx];
+
+  // 用已有招式预填（最多4个）
+  mpickerSelected = s && s.moves.length
+    ? (s.selectedMoves || s.moves.slice(0,4).map(m=>m.id)).slice(0,4)
+    : [];
+
+  // 懒加载全量招式列表
+  if (!moveListAll) {
+    moveListAll = await fetch('/api/move/list').then(r=>r.json()).catch(()=>[]);
+  }
+
+  // 重置 UI
+  document.getElementById('mpicker-input').value = '';
+  renderMpickerSelected();
+  renderMpickerList('');
+  document.getElementById('mpicker-overlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.getElementById('mpicker-input').focus(), 80);
+}
+
+/** 关闭招式选择器 */
+function closeMovePicker() {
+  document.getElementById('mpicker-overlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+/** 点击遮罩关闭 */
+function handleMpickerOverlayClick(e) {
+  if (e.target === document.getElementById('mpicker-overlay')) closeMovePicker();
+}
+
+/** 搜索输入处理 */
+function movePickerSearch(val) {
+  renderMpickerList(val.trim());
+}
+
+/** 渲染已选招式标签 */
+function renderMpickerSelected() {
+  const row = document.getElementById('mpicker-selected-row');
+  const empty = document.getElementById('mpicker-sel-empty');
+  const countEl = document.getElementById('mpicker-count');
+  const confirmBtn = document.getElementById('mpicker-confirm');
+
+  // 移除旧 tag（保留 label 和 empty span）
+  row.querySelectorAll('.mpicker-sel-tag').forEach(el => el.remove());
+
+  if (!mpickerSelected.length) {
+    empty.style.display = '';
+  } else {
+    empty.style.display = 'none';
+    for (const id of mpickerSelected) {
+      const md = moveCache[id] || moveListAll?.find(m => m.id === id);
+      if (!md) continue;
+      const tag = document.createElement('span');
+      tag.className = 'mpicker-sel-tag';
+      tag.innerHTML = `
+        <span class="move-dot type-${md.type}" style="width:5px;height:5px;border-radius:50%;flex-shrink:0;background:var(--type-${md.type},#888)"></span>
+        ${md.name}
+        <span class="rm" onclick="movePickerRemove(${id})">✕</span>
+      `;
+      row.appendChild(tag);
+    }
+  }
+
+  countEl.textContent = `已选 ${mpickerSelected.length} / 4`;
+  confirmBtn.disabled = mpickerSelected.length === 0;
+}
+
+/** 渲染搜索结果列表 */
+function renderMpickerList(query) {
+  const listEl = document.getElementById('mpicker-list');
+  if (!moveListAll) {
+    listEl.innerHTML = '<div class="mpicker-hint">招式数据加载中…</div>';
+    return;
+  }
+  if (!query) {
+    listEl.innerHTML = '<div class="mpicker-hint">输入关键词搜索招式（名称 / 英文 / 拼音首字母）</div>';
+    return;
+  }
+
+  const q = query.toLowerCase();
+  const results = moveListAll.filter(m => {
+    return m.name?.toLowerCase().includes(q)
+      || m.enName?.toLowerCase().includes(q)
+      || m.pinyin?.toLowerCase().includes(q)
+      || m.firstPinyin?.toLowerCase().includes(q)
+      || String(m.id) === q;
+  }).slice(0, 40);
+
+  if (!results.length) {
+    listEl.innerHTML = '<div class="mpicker-hint">未找到匹配招式</div>';
+    return;
+  }
+
+  const catLabel = { '物理':'物', '特殊':'特', '变化':'变' };
+  const html = results.map(m => {
+    const isSelected = mpickerSelected.includes(m.id);
+    const pwr = m.power && m.power !== '--' ? m.power : '—';
+    return `
+      <div class="mpicker-item ${isSelected ? 'mpk-selected' : ''}" onclick="movePickerToggle(${m.id})">
+        <span class="move-dot type-${m.type}" style="width:6px;height:6px;border-radius:50%;flex-shrink:0"></span>
+        <span class="type-badge type-${m.type}" style="font-size:9px;padding:1px 4px;flex-shrink:0">${m.type}</span>
+        <span class="mpk-name">${m.name}</span>
+        <span class="move-cat-icon cat-${m.category}" title="${m.category}">${catLabel[m.category]||'?'}</span>
+        <span class="mpk-pwr">${pwr}</span>
+        ${isSelected ? '<span style="color:var(--accent);font-size:11px;flex-shrink:0">✓</span>' : ''}
+      </div>
+    `;
+  }).join('');
+  listEl.innerHTML = html;
+}
+
+/** 切换选中状态 */
+function movePickerToggle(id) {
+  const idx = mpickerSelected.indexOf(id);
+  if (idx >= 0) {
+    mpickerSelected.splice(idx, 1);
+  } else {
+    if (mpickerSelected.length >= 4) {
+      // 超过4个：先移除最早选的
+      mpickerSelected.shift();
+    }
+    mpickerSelected.push(id);
+  }
+  renderMpickerSelected();
+  // 重新渲染列表以更新勾选状态
+  renderMpickerList(document.getElementById('mpicker-input').value.trim());
+}
+
+/** 从标签移除 */
+function movePickerRemove(id) {
+  const idx = mpickerSelected.indexOf(id);
+  if (idx >= 0) mpickerSelected.splice(idx, 1);
+  renderMpickerSelected();
+  renderMpickerList(document.getElementById('mpicker-input').value.trim());
+}
+
+/** 确认并写回 slot */
+async function movePickerConfirm() {
+  if (!mpickerSelected.length) return;
+  const s = slots[mpickerTeam][mpickerIdx];
+  if (!s) { closeMovePicker(); return; }
+
+  // 补全 moveCache
+  for (const id of mpickerSelected) {
+    if (!moveCache[id]) {
+      const md = await fetch(`/api/move/${id}`).then(r=>r.json()).catch(()=>null);
+      if (md) moveCache[id] = md;
+    }
+  }
+
+  // 写回 moves（自定义，val 标记为 '?'）
+  s.moves = mpickerSelected.map(id => ({ id, val: '?' }));
+  s.selectedMoves = [...mpickerSelected];
+
+  closeMovePicker();
+  renderMoveList(mpickerTeam, mpickerIdx);
+  recalc();
+}
+
+// ============================================================
+// 自定义道具选择器 (Item Picker)
+// ============================================================
+
+let itemListAll = null;         // 全量道具列表（懒加载一次）
+let ipkTeam = null;             // 当前操作的 team
+let ipkIdx  = null;             // 当前操作的 idx
+let ipkSelected = null;         // 当前已选道具 id（只选1个，null=未选）
+
+/** 打开道具选择器 */
+async function openItemPicker(team, idx) {
+  ipkTeam = team;
+  ipkIdx  = idx;
+  const s = slots[team][idx];
+
+  // 用已有道具预填
+  ipkSelected = (s && s.selectedItem != null) ? s.selectedItem : null;
+
+  // 懒加载全量道具列表
+  if (!itemListAll) {
+    itemListAll = await fetch('/api/item/list').then(r=>r.json()).catch(()=>[]);
+  }
+
+  // 重置 UI
+  document.getElementById('ipk-input').value = '';
+  renderIpkSelected();
+  renderIpkList('');
+  document.getElementById('ipk-overlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.getElementById('ipk-input').focus(), 80);
+}
+
+/** 关闭道具选择器 */
+function closeItemPicker() {
+  document.getElementById('ipk-overlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+/** 点击遮罩关闭 */
+function handleIpkOverlayClick(e) {
+  if (e.target === document.getElementById('ipk-overlay')) closeItemPicker();
+}
+
+/** 搜索输入处理 */
+function itemPickerSearch(val) {
+  renderIpkList(val.trim());
+}
+
+/** 渲染已选道具标签 */
+function renderIpkSelected() {
+  const row = document.getElementById('ipk-selected-row');
+  const empty = document.getElementById('ipk-sel-empty');
+  const confirmBtn = document.getElementById('ipk-confirm');
+
+  // 移除旧 tag
+  row.querySelectorAll('.ipk-sel-tag').forEach(el => el.remove());
+
+  if (ipkSelected == null) {
+    empty.style.display = '';
+    confirmBtn.disabled = true;
+  } else {
+    empty.style.display = 'none';
+    const itData = itemCache[ipkSelected] || itemListAll?.find(i => i.id === ipkSelected);
+    const name = itData?.name || `道具#${ipkSelected}`;
+    const tag = document.createElement('span');
+    tag.className = 'ipk-sel-tag';
+    tag.innerHTML = `🎒 ${name} <span class="rm" onclick="itemPickerClear()">✕</span>`;
+    row.appendChild(tag);
+    confirmBtn.disabled = false;
+  }
+}
+
+/** 渲染搜索结果列表 */
+function renderIpkList(query) {
+  const listEl = document.getElementById('ipk-list');
+  if (!itemListAll) {
+    listEl.innerHTML = '<div class="ipk-hint">道具数据加载中…</div>';
+    return;
+  }
+  if (!query) {
+    listEl.innerHTML = '<div class="ipk-hint">输入关键词搜索道具（名称 / 英文 / 拼音首字母）</div>';
+    return;
+  }
+
+  const q = query.toLowerCase();
+  const results = itemListAll.filter(m => {
+    return m.name?.toLowerCase().includes(q)
+      || m.enName?.toLowerCase().includes(q)
+      || m.pinyin?.toLowerCase().includes(q)
+      || m.firstPinyin?.toLowerCase().includes(q)
+      || String(m.id) === q;
+  }).slice(0, 40);
+
+  if (!results.length) {
+    listEl.innerHTML = '<div class="ipk-hint">未找到匹配道具</div>';
+    return;
+  }
+
+  const html = results.map(m => {
+    const isSelected = ipkSelected === m.id;
+    const desc = m.text ? m.text.slice(0, 24) : '';
+    return `
+      <div class="ipk-item ${isSelected ? 'ipk-selected' : ''}" onclick="itemPickerToggle(${m.id})">
+        <span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;flex-shrink:0"></span>
+        <span class="ipk-name">${m.name}</span>
+        ${m.primaryType ? `<span class="ipk-type">${m.primaryType}</span>` : ''}
+        ${desc ? `<span class="ipk-desc" title="${m.text}">${desc}</span>` : ''}
+        ${isSelected ? '<span style="color:#f59e0b;font-size:11px;flex-shrink:0">✓</span>' : ''}
+      </div>
+    `;
+  }).join('');
+  listEl.innerHTML = html;
+}
+
+/** 切换选中状态（单选） */
+function itemPickerToggle(id) {
+  ipkSelected = (ipkSelected === id) ? null : id;
+  renderIpkSelected();
+  renderIpkList(document.getElementById('ipk-input').value.trim());
+}
+
+/** 清除选中 */
+function itemPickerClear() {
+  ipkSelected = null;
+  renderIpkSelected();
+  renderIpkList(document.getElementById('ipk-input').value.trim());
+}
+
+/** 确认并写回 slot */
+async function itemPickerConfirm() {
+  if (ipkSelected == null) return;
+  const s = slots[ipkTeam][ipkIdx];
+  if (!s) { closeItemPicker(); return; }
+
+  // 补全 itemCache
+  if (!itemCache[ipkSelected]) {
+    const d = await fetch(`/api/item/${ipkSelected}`).then(r=>r.json()).catch(()=>null);
+    if (d) itemCache[ipkSelected] = d;
+  }
+
+  // 写回道具
+  s.selectedItem = ipkSelected;
+  s.item = itemCache[ipkSelected] || { id: ipkSelected };
+  // 确保该道具出现在 allItems 里（防止 renderItemsList 空渲染）
+  if (!s.allItems) s.allItems = [];
+  if (!s.allItems.some(it => it.id === ipkSelected)) {
+    s.allItems.unshift({ id: ipkSelected, val: '?' });
+  }
+
+  closeItemPicker();
+  renderItemsList(ipkTeam, ipkIdx);
+}
+
+
+// ============================================================
+// 太晶化
+// ============================================================
+async function toggleTera(idx, team) {
+  const s = slots[team][idx];
+  if (!s) return;
+  teraActive[team][idx] = !teraActive[team][idx];
+  if (teraActive[team][idx] && !s.teraType) {
+    // 使用宝可梦第一属性作为默认太晶化属性
+    s.teraType = s.types[0];
+  }
+  renderSlot(team, idx);
+  recalc();
+}
+
+// ============================================================
+// 性格名称查找
+// ============================================================
+const NATURES = {"0":"勤奋","1":"怕寂寞","2":"勇敢","3":"固执","4":"顽皮","5":"大胆","6":"坦率","7":"悠闲","8":"淘气","9":"乐天","10":"胆小","11":"急躁","12":"认真","13":"爽朗","14":"天真","15":"内敛","16":"慢吞吞","17":"冷静","18":"害羞","19":"马虎","20":"温和","21":"温顺","22":"自大","23":"慎重","24":"浮躁"};
+function getNatureName(id) {
+  if (id === undefined || id === null) return '未知';
+  return NATURES[String(id)] || `性格#${id}`;
+}
+
+// 性格加成倍率
+const NATURE_BOOST = {
+  "0":{},"6":{},"12":{},"18":{},"24":{},
+  "1":{"攻击":1.1,"防御":0.9},
+  "2":{"攻击":1.1,"速度":0.9},
+  "3":{"攻击":1.1,"特攻":0.9},
+  "4":{"攻击":1.1,"特防":0.9},
+  "5":{"防御":1.1,"攻击":0.9},
+  "7":{"防御":1.1,"速度":0.9},
+  "8":{"防御":1.1,"特攻":0.9},
+  "9":{"防御":1.1,"特防":0.9},
+  "10":{"速度":1.1,"攻击":0.9},
+  "11":{"速度":1.1,"防御":0.9},
+  "13":{"速度":1.1,"特攻":0.9},
+  "14":{"速度":1.1,"特防":0.9},
+  "15":{"特攻":1.1,"攻击":0.9},
+  "16":{"特攻":1.1,"防御":0.9},
+  "17":{"特攻":1.1,"速度":0.9},
+  "19":{"特攻":1.1,"特防":0.9},
+  "20":{"特防":1.1,"攻击":0.9},
+  "21":{"特防":1.1,"防御":0.9},
+  "22":{"特防":1.1,"速度":0.9},
+  "23":{"特防":1.1,"特攻":0.9},
+};
+
+// 招式技能分类 -> 使用特攻还是攻击，以及防御侧
+const MOVE_CAT = { '物理': ['attack', 'defense'], '特殊': ['specialAttack', 'specialDefense'], '变化': null };
+
+// ============================================================
+// 努力值推断（从对战数据猜最典型分配）
+// ============================================================
+function guessEVs(s) {
+  const bd = s.battleData;
+  const det = bd?.detail;
+
+  // ── NatDex 模式：直接读 spread[0].evs（精确 EVs）──
+  if (bd?.template === 'natdex') {
+    const topSpread = det?.spread?.[0];
+    if (topSpread?.evs !== undefined) {
+      // evs 可能是数组 [hp, atk, def, spa, spd, spe] 或空格分隔字符串
+      let arr;
+      if (Array.isArray(topSpread.evs)) {
+        arr = topSpread.evs.map(Number);
+      } else if (typeof topSpread.evs === 'string') {
+        arr = topSpread.evs.split(/\s+/).map(Number);
+      }
+      if (arr && arr.length === 6) {
+        return { hp: arr[0], attack: arr[1], defense: arr[2], specialAttack: arr[3], specialDefense: arr[4], speed: arr[5] };
+      }
+    }
+  }
+
+  // ── 级别对战模式：根据性格倾向与招式种类推断 ──
+  const natureId = det?.info?.natures?.[0]?.id;
+  const nb = NATURE_BOOST[String(natureId)] || {};
+
+  // 默认：主攻252 + 速252 + HP 6
+  const evs = { hp: 6, attack: 0, defense: 0, specialAttack: 0, specialDefense: 0, speed: 252 };
+
+  // 判断主要攻击方向
+  const hasPhy = s.moves.some(m => moveCache[m.id]?.category === '物理');
+  const hasSpe = s.moves.some(m => moveCache[m.id]?.category === '特殊');
+
+  if (hasPhy && !hasSpe) {
+    evs.attack = 252; evs.specialAttack = 0;
+  } else if (hasSpe && !hasPhy) {
+    evs.specialAttack = 252; evs.attack = 0;
+  } else {
+    // 混合，看性格
+    if (nb['攻击'] === 1.1) evs.attack = 252;
+    else if (nb['特攻'] === 1.1) evs.specialAttack = 252;
+    else evs.attack = 252;
+  }
+
+  return evs;
+}
+
+// ============================================================
+// 实际能力值计算
+// ============================================================
+function calcRealStat(base, ev, iv, nature, level, statName) {
+  // HP: floor((base*2 + IV + floor(EV/4)) * level / 100) + level + 10
+  // 其他: floor((floor((base*2 + IV + floor(EV/4)) * level / 100) + 5) * nature)
+  iv = iv ?? 31;
+  if (statName === 'hp') {
+    return Math.floor((base * 2 + iv + Math.floor(ev / 4)) * level / 100) + level + 10;
+  } else {
+    const raw = Math.floor((base * 2 + iv + Math.floor(ev / 4)) * level / 100) + 5;
+    return Math.floor(raw * (nature || 1.0));
+  }
+}
+
+function getStats(s) {
+  const evs = guessEVs(s);
+  const bd = s.battleData;
+  const det = bd?.detail;
+  // 性格 ID：NatDex 在 spread[0].id，级别对战在 info.natures[0].id
+  const natureId = bd?.template === 'natdex'
+    ? det?.spread?.[0]?.id
+    : det?.info?.natures?.[0]?.id;
+  const nb = NATURE_BOOST[String(natureId)] || {};
+  const lv = currentLevel;
+  const base = s.stats;
+
+  return {
+    hp:            calcRealStat(base.hp, evs.hp, 31, 1.0, lv, 'hp'),
+    attack:        calcRealStat(base.attack, evs.attack, 31, nb['攻击'] || 1.0, lv, 'other'),
+    defense:       calcRealStat(base.defense, evs.defense || 0, 31, nb['防御'] || 1.0, lv, 'other'),
+    specialAttack: calcRealStat(base.specialAttack, evs.specialAttack, 31, nb['特攻'] || 1.0, lv, 'other'),
+    specialDefense:calcRealStat(base.specialDefense, evs.specialDefense || 0, 31, nb['特防'] || 1.0, lv, 'other'),
+    speed:         calcRealStat(base.speed, evs.speed, 31, nb['速度'] || 1.0, lv, 'other'),
+  };
+}
+
+// ============================================================
+// 伤害计算
+// ============================================================
+// 宝可梦对战伤害公式（第六世代至今）：
+// damage = floor( floor( floor(2*level/5+2) * power * atk/def / 50 + 2 ) * modifier )
+// modifier = stab * effectiveness * random(0.85~1.0) * burn * weather * screen ...
+// 双打扩散: ×0.75
+
+const SPREAD_MOVES = new Set([
+  '地震','大地之力','热气流','火焰漩涡','闪电','冰锥',
+  '寒冰之风','泡沫','飞叶快刀','飞速回旋','大爆炸','自爆',
+  '冲浪','泡泡光束','大浪','极速突击','花瓣舞',
+  '大地破坏力','全体龙战','妖精光线','超高温',
+]);
+
+function calcDamage(attSlot, defSlot, moveId) {
+  const md = moveCache[moveId];
+  if (!md || md.category === '变化') return null;
+  const power = parseInt(md.power);
+  if (!power || power <= 0) return null;
+
+  const isSpecial = md.category === '特殊';
+  const moveType = md.type;
+
+  const attStats = getStats(attSlot);
+  const defStats = getStats(defSlot);
+
+  const atk = isSpecial ? attStats.specialAttack : attStats.attack;
+  const def = isSpecial ? defStats.specialDefense : defStats.defense;
+  const defHP = defStats.hp;
+
+  // 属性相克
+  const defTypes = teraActive[Object.keys(slots).find(t => slots[t].includes(defSlot))]?.[slots[Object.keys(slots).find(t=>slots[t].includes(defSlot))].indexOf(defSlot)]
+    ? [defSlot.teraType || defSlot.types[0]]
+    : defSlot.types;
+
+  const actualDefTypes = (() => {
+    // 检查对防守方是否激活太晶化
+    for (const t of ['my','opp']) {
+      for (let i = 0; i < 2; i++) {
+        if (slots[t][i] === defSlot && teraActive[t][i] && defSlot.teraType) {
+          return [defSlot.teraType];
+        }
+      }
+    }
+    return defSlot.types;
+  })();
+
+  let effectiveness = 1.0;
+  for (const dt of actualDefTypes) {
+    const row = typeHit[moveType];
+    if (row && row[dt] !== undefined) effectiveness *= row[dt];
+  }
+  if (effectiveness === 0) return { min: 0, max: 0, minPct: 0, maxPct: 0, effectiveness, defHP };
+
+  // STAB
+  const attTypes = (() => {
+    for (const t of ['my','opp']) {
+      for (let i = 0; i < 2; i++) {
+        if (slots[t][i] === attSlot && teraActive[t][i] && attSlot.teraType) {
+          return [attSlot.teraType];
+        }
+      }
+    }
+    return attSlot.types;
+  })();
+  const stab = attTypes.includes(moveType) ? 1.5 : 1.0;
+
+  // 双打扩散惩罚（招式名包含在集合中则认为扩散）
+  const isSpread = SPREAD_MOVES.has(md.name);
+  const spreadMod = isSpread ? 0.75 : 1.0;
+
+  // 基础伤害
+  const level = currentLevel;
+  const baseDmg = Math.floor(Math.floor(2 * level / 5 + 2) * power * atk / def / 50) + 2;
+
+  // 最小/最大（random 0.85~1.0, 15档）
+  const min = Math.floor(baseDmg * stab * effectiveness * spreadMod * 0.85);
+  const max = Math.floor(baseDmg * stab * effectiveness * spreadMod * 1.0);
+
+  const minPct = (min / defHP * 100);
+  const maxPct = (max / defHP * 100);
+
+  return { min, max, minPct, maxPct, effectiveness, defHP, stab, isSpread, power, moveType };
+}
+
+// ============================================================
+// 渲染计算结果
+// ============================================================
+function recalc() {
+  const result = document.getElementById('calc-result');
+
+  const loaded = [];
+  for (const t of ['my','opp']) for (let i=0;i<2;i++) if (slots[t][i]) loaded.push({t,i,s:slots[t][i]});
+
+  if (loaded.length < 2) {
+    result.innerHTML = '<div class="calc-empty">⬆️ 请至少选择2只精灵（我方或对方各一），计算结果将自动显示</div>';
+    return;
+  }
+
+  // 我方攻对方 + 对方攻我方
+  const myHas = [slots.my[0], slots.my[1]].filter(Boolean);
+  const oppHas = [slots.opp[0], slots.opp[1]].filter(Boolean);
+
+  let html = '<div class="damage-grid">';
+
+  // 我方攻击对方
+  if (myHas.length && oppHas.length) {
+    html += buildTable(myHas, oppHas, '我方', '对方', 'my-color');
+    html += buildTable(oppHas, myHas, '对方', '我方', 'opp-color');
+  } else if (myHas.length >= 2) {
+    html += buildTable([myHas[0]], [myHas[1]], '精灵1', '精灵2', 'my-color');
+    html += buildTable([myHas[1]], [myHas[0]], '精灵2', '精灵1', 'opp-color');
+  } else if (oppHas.length >= 2) {
+    html += buildTable([oppHas[0]], [oppHas[1]], '精灵1', '精灵2', 'opp-color');
+    html += buildTable([oppHas[1]], [oppHas[0]], '精灵2', '精灵1', 'my-color');
+  }
+
+  html += '</div>';
+  result.innerHTML = html;
+}
+
+function buildTable(attackers, defenders, attLabel, defLabel, colorClass) {
+  const isMyAtk = colorClass === 'my-color';
+  const dirClass = isMyAtk ? 'dir-my' : 'dir-opp';
+  const atkClass = isMyAtk ? 'atk-my' : 'atk-opp';
+  const defClass = isMyAtk ? 'def-opp' : 'def-my'; // 攻我方 → 防守方是我方，用蓝色
+
+  const atkColor = isMyAtk ? 'var(--my-color)' : 'var(--opp-color)';
+  const defColor = isMyAtk ? 'var(--opp-color)' : 'var(--my-color)';
+
+  // 方向标题：单只攻击方时直接显示精灵名+类型，多只时显示"我方/对方"
+  let atkTitleHtml;
+  if (attackers.length === 1) {
+    const a = attackers[0];
+    const aNm = a.form?.showName || a.form?.name || a.pkDetail?.name || attLabel;
+    const aTypes = (teraActive[findTeam(a)][findTeamIdx(a)] ? [a.teraType||a.types[0]] : a.types)
+      .map(t=>`<span class="type-badge type-${t}" style="font-size:9px">${t}</span>`).join('');
+    const aImg = a.form?.image?.normal
+      ? `<img src="${IMG}${a.form.image.normal}" style="width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:3px" onerror="this.style.display='none'">`
+      : '';
+    atkTitleHtml = `${aImg}<span style="color:${atkColor};font-weight:800">${aNm}</span><span style="display:inline-flex;align-items:center;gap:2px;margin-left:4px">${aTypes}</span>`;
+  } else {
+    atkTitleHtml = `<span style="color:${atkColor};font-weight:800">${attLabel}</span>`;
+  }
+
+  // 方向标题防守方侧
+  let defTitleHtml;
+  if (defenders.length === 1) {
+    const d = defenders[0];
+    const dNm = d.form?.showName || d.form?.name || d.pkDetail?.name || defLabel;
+    const dTypes = (teraActive[findTeam(d)][findTeamIdx(d)] ? [d.teraType||d.types[0]] : d.types)
+      .map(t=>`<span class="type-badge type-${t}" style="font-size:9px">${t}</span>`).join('');
+    defTitleHtml = `<span style="color:${defColor};font-weight:700">${dNm}</span><span style="display:inline-flex;align-items:center;gap:2px;margin-left:4px">${dTypes}</span>`;
+  } else {
+    defTitleHtml = `<span style="color:${defColor}">${defLabel}</span>`;
+  }
+
+  let html = '<div class="damage-table-wrap">';
+  // ── 方向标题（谁攻击谁）──
+  html += `<div class="damage-table-title ${dirClass}">
+    <span class="dir-atk" style="display:inline-flex;align-items:center">${atkTitleHtml}</span>
+    <span class="dir-arrow">→</span>
+    <span class="dir-def" style="display:inline-flex;align-items:center">${defTitleHtml}</span>
+  </div>`;
+  html += '<table class="dmg"><thead><tr>';
+  html += '<th style="text-align:left;min-width:110px;border-top:2px solid transparent">招式</th>';
+  for (const def of defenders) {
+    const nm = def.form?.showName || def.form?.name || def.pkDetail?.name || '?';
+    const types = (teraActive[findTeam(def)][findTeamIdx(def)] ? [def.teraType||def.types[0]] : def.types)
+      .map(t=>`<span class="type-badge type-${t}" style="font-size:9px">${t}</span>`).join('');
+    const realSt = getStats(def);
+    // 受击方顶部色线：我方精灵蓝色，对方精灵橙色
+    const defTeam = findTeam(def);
+    const defColClass = defTeam === 'my' ? 'def-my' : 'def-opp';
+    html += `<th class="attacker-header ${defColClass}"><span style="display:inline-flex;align-items:center;gap:5px">${nm}${types}<span style="font-size:10px;color:var(--text3)">HP ${realSt.hp}</span></span></th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  const colSpan = defenders.length + 1;
+  for (const att of attackers) {
+    if (!att.moves?.length) continue;
+    const selMoves = att.selectedMoves || att.moves.map(m=>m.id);
+
+    // 多只攻击方时，插入精灵分组标题行
+    if (attackers.length > 1) {
+      const attName = att.form?.showName || att.form?.name || att.pkDetail?.name || '?';
+      const attTypes = (teraActive[findTeam(att)][findTeamIdx(att)] ? [att.teraType||att.types[0]] : att.types)
+        .map(t=>`<span class="type-badge type-${t}" style="font-size:9px">${t}</span>`).join('');
+      const attImg = att.form?.image?.normal
+        ? `<img src="${IMG}${att.form.image.normal}" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:4px" onerror="this.style.display='none'">`
+        : '';
+      html += `<tr class="attacker-group-row ${atkClass}"><td colspan="${colSpan}">${attImg}<strong>${attName}</strong> ${attTypes} <span style="font-size:10px;opacity:0.7">的招式</span></td></tr>`;
+    }
+
+    for (const mv of att.moves) {
+      if (!selMoves.includes(mv.id)) continue;
+      const md = moveCache[mv.id];
+      if (!md || md.category === '变化') continue;
+      const usage = parseFloat(mv.val).toFixed(0);
+
+      let rowHtml = `<td class="cell-move" title="${md.name}"><span class="type-badge type-${md.type}" style="font-size:9px">${md.type}</span> <span class="clickable-detail" onclick="showMoveDetail(${mv.id})" style="font-size:11px">${md.name}</span><br><span class="move-cat-icon cat-${md.category}" style="vertical-align:middle;margin-right:2px">${md.category==='物理'?'物':md.category==='特殊'?'特':'变'}</span><span class="cat-${md.category}" style="font-size:10px;font-weight:600">${md.category}</span><span style="color:var(--text3);font-size:10px"> ${md.power||'—'}威力 使用率${usage}%</span></td>`;
+
+      for (const def of defenders) {
+        if (att === def) { rowHtml += '<td style="color:var(--text3)">—</td>'; continue; }
+        const dmg = calcDamage(att, def, mv.id);
+        if (!dmg) { rowHtml += '<td style="color:var(--text3)">变化招</td>'; continue; }
+        if (dmg.effectiveness === 0) { rowHtml += '<td class="pct-zero"><span class="eff-badge eff-0x">无效</span></td>'; continue; }
+
+        const minP = dmg.minPct, maxP = dmg.maxPct;
+        const avgP = (minP + maxP) / 2;
+        const cls = avgP >= 100 ? 'pct-ohko' : avgP >= 50 ? 'pct-high' : avgP >= 25 ? 'pct-mid' : 'pct-low';
+
+        let effBadge = '';
+        if (dmg.effectiveness >= 4) effBadge = '<span class="eff-badge eff-4x">4×</span>';
+        else if (dmg.effectiveness >= 2) effBadge = '<span class="eff-badge eff-2x">2×</span>';
+        else if (dmg.effectiveness <= 0.25) effBadge = '<span class="eff-badge eff-025x">¼×</span>';
+        else if (dmg.effectiveness <= 0.5) effBadge = '<span class="eff-badge eff-05x">½×</span>';
+
+        const spreadNote = dmg.isSpread ? '<span class="note-spread">扩散</span>' : '';
+        const stabNote = dmg.stab > 1 ? '<span class="note-stab">STAB</span>' : '';
+        // OHKO 判断：必定(min>=100) / 可能(max>=100但min<100)
+        let ohkoNote = '';
+        if (minP >= 100) ohkoNote = '<span class="note-ohko note-ohko-sure">必定KO</span>';
+        else if (maxP >= 100) ohkoNote = '<span class="note-ohko note-ohko-maybe">可能KO</span>';
+
+        // 倍率徽章放数字左边，标注紧跟在下方
+        rowHtml += `<td class="cell-pct ${cls}">
+          <div class="pct-main">${effBadge}<span class="pct-num">${minP.toFixed(1)}~${maxP.toFixed(1)}%</span>${ohkoNote}</div>
+          <div class="pct-notes">${stabNote}${spreadNote}</div>
+        </td>`;
+      }
+      html += `<tr>${rowHtml}</tr>`;
+    }
+  }
+  html += '</tbody></table></div>';
+  return html;
+}
+
+function findTeam(slot) {
+  for (const t of ['my','opp']) for (let i=0;i<2;i++) if (slots[t][i]===slot) return t;
+  return 'my';
+}
+
+function findTeamIdx(slot) {
+  for (const t of ['my','opp']) for (let i=0;i<2;i++) if (slots[t][i]===slot) return i;
+  return 0;
+}
+
+// ============================================================
+// 刷新所有对战数据（规则切换/模板切换后）
+// ============================================================
+async function refreshAllBattleData() {
+  for (const t of ['my','opp']) {
+    for (let i = 0; i < 2; i++) {
+      await refreshSlotBattleData(t, i);
+    }
+  }
+  recalc();
+}
+
+// ============================================================
+// 单槽刷新（切换赛季/格式/模板时调用）
+// ============================================================
+async function refreshSlotBattleData(team, idx) {
+  const s = slots[team][idx];
+  if (!s) return;
+
+  let bd = null, newMoves = [], newAllItems = [], newAllAbilities = [];
+
+  if (dataTemplate === 'natdex') {
+    // ── Smogon NatDex 模式（完全独立）──
+    const slotFmt = slotNatdexFormats[team][idx] || currentNatdexFormat;
+    const ndList = await fetch(
+      `/api/smogon/natdex/pokemon/${s.id}?form=${s.formIndex||0}&format=${slotFmt}&rating=${currentNatdexRating}`
+    ).then(r=>r.json()).catch(()=>[]);
+    const ndEntry = ndList[0] || null;
+    if (ndEntry?.detail) {
+      const det = ndEntry.detail;
+      bd = { template: 'natdex', date: ndEntry.date, format: ndEntry.format, rating: ndEntry.rating, rank: ndEntry.rank, usage: ndEntry.usage, detail: det };
+      newMoves = (det.move || []).slice(0, 10);
+      newAllItems = (det.item || []).slice(0, 6);
+      for (const ab of (det.ability || []).slice(0, 3)) {
+        const abData = await loadAbility(ab.id);
+        newAllAbilities.push({ data: abData, val: ab.val });
+      }
+      for (const mv of newMoves) {
+        if (!moveCache[mv.id]) { const md = await fetch(`/api/move/${mv.id}`).then(r=>r.json()).catch(()=>null); if (md) moveCache[mv.id] = md; }
+      }
+      for (const it of newAllItems) {
+        if (!itemCache[it.id]) { const d = await fetch(`/api/item/${it.id}`).then(r=>r.json()).catch(()=>null); if (d) itemCache[it.id] = d; }
+      }
+    }
+  } else {
+    // ── 级别对战模式（原有逻辑）──
+    const bdList = await fetch(`/api/season/pokemon/${s.id}?form=${s.formIndex||0}`).then(r=>r.json()).catch(()=>[]);
+    const ruleStr = String(currentRule);
+    const preferSeason = slotSeasons[team][idx];
+    const bdEntry = (preferSeason
+      ? bdList.find(x => x.seasonNo === preferSeason && x.details && x.details[ruleStr])
+        || bdList.find(x => x.seasonNo === preferSeason)
+      : null)
+      || bdList.find(x => x.details && x.details[ruleStr]) || bdList[0] || null;
+    bd = bdEntry ? {
+      template: 'season',
+      season: bdEntry.seasonNo,
+      seasonName: bdEntry.seasonName,
+      rule: currentRule,
+      detail: bdEntry.details?.[ruleStr] || bdEntry.details?.[0] || null
+    } : null;
+    if (bd?.detail) {
+      const det = bd.detail;
+      newMoves = (det.info?.moves || []).slice(0, 10);
+      newAllItems = (det.info?.items || []).slice(0, 4);
+      for (const ab of (det.info?.abilities || [])) {
+        const abData = await loadAbility(ab.id);
+        newAllAbilities.push({ data: abData, val: ab.val });
+      }
+      for (const mv of newMoves) {
+        if (!moveCache[mv.id]) { const md = await fetch(`/api/move/${mv.id}`).then(r=>r.json()).catch(()=>null); if (md) moveCache[mv.id] = md; }
+      }
+      for (const it of newAllItems) {
+        if (!itemCache[it.id]) { const d = await fetch(`/api/item/${it.id}`).then(r=>r.json()).catch(()=>null); if (d) itemCache[it.id] = d; }
+      }
+    }
+  }
+
+  s.battleData = bd;
+  s.allAbilities = newAllAbilities;
+  s.ability = newAllAbilities[0]?.data || s.ability;
+  if (newMoves.length) {
+    s.moves = newMoves;
+    s.allItems = newAllItems;
+    s.selectedMoves = newMoves.slice(0, 4).map(m => m.id);
+    s.selectedItem = newAllItems[0]?.id || null;
+    s.item = newAllItems[0] ? (itemCache[newAllItems[0].id] || { id: newAllItems[0].id }) : null;
+  }
+  renderSlot(team, idx);
+}
+
+// ============================================================
+// 详情弹窗
+// ============================================================
+
+function showDetail(icon, title, subtitle, bodyHTML) {
+  document.getElementById('detail-icon').textContent = icon;
+  document.getElementById('detail-title').textContent = title;
+  document.getElementById('detail-subtitle').textContent = subtitle || '';
+  document.getElementById('detail-body').innerHTML = bodyHTML;
+  document.getElementById('detail-overlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDetail() {
+  document.getElementById('detail-overlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+function handleOverlayClick(e) {
+  // 点击遮罩层（非modal内部）时关闭
+  if (e.target === document.getElementById('detail-overlay')) closeDetail();
+}
+
+// ESC 关闭
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('ipk-overlay').classList.contains('show')) {
+      closeItemPicker();
+    } else if (document.getElementById('mpicker-overlay').classList.contains('show')) {
+      closeMovePicker();
+    } else {
+      closeDetail();
+    }
+  }
+});
+
+// ── 工具：将 effects 数组转为可读 HTML ──
+// effects 是 [{text, nodeName}] 格式
+// nodeName: p_start/p_end/li_start/li_end/a(链接文字)/"" (普通文字)
+function effectsToHTML(effects) {
+  if (!effects || !effects.length) return '';
+  let html = '';
+  let inList = false;
+  for (const node of effects) {
+    const t = node.text || '';
+    switch (node.nodeName) {
+      case 'p_start':  html += '<p style="margin:0 0 6px">'; break;
+      case 'p_end':    html += '</p>'; break;
+      case 'li_start':
+        if (!inList) { html += '<ul style="margin:4px 0 0 16px;padding:0">'; inList = true; }
+        html += '<li style="margin-bottom:3px">'; break;
+      case 'li_end':   html += '</li>'; break;
+      case 'a':        html += `<span style="color:var(--accent2)">${t}</span>`; break;
+      default:         html += t; break;
+    }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+// ── 道具详情 ──
+async function showItemDetail(itemId) {
+  let item = itemCache[itemId];
+  if (!item) item = await loadItem(itemId);
+  if (!item) {
+    showDetail('📦', `道具 #${itemId}`, '', '<div class="detail-desc" style="color:var(--text3)">暂无数据</div>');
+    return;
+  }
+
+  const name = item.name || `道具#${itemId}`;
+  // text 是一句话简介，effects 是详细说明数组
+  const shortText = item.text || '';
+  const effectHTML = effectsToHTML(item.effects);
+  const descContent = effectHTML || shortText || '暂无说明';
+
+  const tags = [];
+  if (item.enName) tags.push({ label: '英文名', val: item.enName });
+  if (item.primaryType) tags.push({ label: '分类', val: item.primaryType });
+
+  const tagsHTML = tags.length ? `
+    <div class="detail-tags">
+      ${tags.map(t => `<div class="detail-tag"><span>${t.label}</span><span class="tag-val">${t.val}</span></div>`).join('')}
+    </div>` : '';
+
+  const bodyHTML = `
+    <div class="detail-section">
+      ${shortText && effectHTML ? `<div class="detail-section-title">简介</div><div class="detail-desc" style="margin-bottom:10px">${shortText}</div>` : ''}
+      <div class="detail-section-title">道具效果</div>
+      <div class="detail-desc">${descContent}</div>
+      ${tagsHTML}
+    </div>
+  `;
+
+  showDetail('🎒', name, '持有道具', bodyHTML);
+}
+
+// ── 特性详情 ──
+async function showAbilityDetail(abilityId) {
+  let ability = abilityCache[abilityId];
+  if (!ability) ability = await loadAbility(abilityId);
+  if (!ability) {
+    showDetail('✨', `特性 #${abilityId}`, '', '<div class="detail-desc" style="color:var(--text3)">暂无数据</div>');
+    return;
+  }
+
+  const name = ability.name || `特性#${abilityId}`;
+  const shortText = ability.text || '';
+  const effectHTML = effectsToHTML(ability.effects);
+  const descContent = effectHTML || shortText || '暂无说明';
+
+  const tags = [];
+  if (ability.enName) tags.push({ label: '英文名', val: ability.enName });
+  if (ability.generation) tags.push({ label: '登场世代', val: ability.generation });
+
+  const tagsHTML = tags.length ? `
+    <div class="detail-tags">
+      ${tags.map(t => `<div class="detail-tag"><span>${t.label}</span><span class="tag-val">${t.val}</span></div>`).join('')}
+    </div>` : '';
+
+  // 特性属性标签（infos数组）
+  const infosHTML = ability.infos?.length ? `
+    <div class="detail-section">
+      <div class="detail-section-title">特性属性</div>
+      <div class="detail-tags">
+        ${ability.infos.map(i => `<div class="detail-tag">${i}</div>`).join('')}
+      </div>
+    </div>` : '';
+
+  const bodyHTML = `
+    <div class="detail-section">
+      ${shortText && effectHTML ? `<div class="detail-section-title">简介</div><div class="detail-desc" style="margin-bottom:10px">${shortText}</div>` : ''}
+      <div class="detail-section-title">特性效果</div>
+      <div class="detail-desc">${descContent}</div>
+      ${tagsHTML}
+    </div>
+    ${infosHTML}
+  `;
+
+  showDetail('✨', name, '特性', bodyHTML);
+}
+
+// ── 招式详情 ──
+async function showMoveDetail(moveId) {
+  let move = moveCache[moveId];
+  if (!move) {
+    const md = await fetch(`/api/move/${moveId}`).then(r=>r.json()).catch(()=>null);
+    if (md) { moveCache[moveId] = md; move = md; }
+  }
+  if (!move) {
+    showDetail('💥', `招式 #${moveId}`, '', '<div class="detail-desc" style="color:var(--text3)">暂无数据</div>');
+    return;
+  }
+
+  const name = move.name || `招式#${moveId}`;
+  const shortText = move.text || '';
+  const effectHTML = effectsToHTML(move.effects);
+  const descContent = effectHTML || shortText || '暂无说明';
+
+  const category = move.category || '变化';
+  const type = move.type || '一般';
+  const power = move.power && move.power !== '--' ? move.power : '—';
+  const accuracy = move.accuracy && move.accuracy !== '--' ? move.accuracy + '%' : '必中';
+  const pp = move.pp || '—';
+
+  const mainTags = [
+    { label: '属性', val: `<span class="type-badge type-${type}" style="font-size:11px">${type}</span>`, raw: true },
+    { label: '分类', val: `<span class="cat-${category}" style="font-weight:700">${category}</span>`, raw: true },
+    { label: '威力', val: power, highlight: power !== '—' },
+    { label: '命中', val: accuracy },
+    { label: 'PP', val: String(pp) },
+  ];
+  if (move.priority && move.priority !== 0) mainTags.push({ label: '优先度', val: (move.priority > 0 ? '+' : '') + move.priority, highlight: move.priority > 0 });
+  if (move.enName) mainTags.push({ label: '英文名', val: move.enName });
+
+  const tagsHTML = `
+    <div class="detail-tags">
+      ${mainTags.map(t => `
+        <div class="detail-tag ${t.highlight ? 'tag-highlight' : ''}">
+          <span>${t.label}</span>
+          ${t.raw ? t.val : `<span class="tag-val">${t.val}</span>`}
+        </div>
+      `).join('')}
+    </div>`;
+
+  // 招式属性 infos
+  const infosHTML = move.infos?.length ? `
+    <div class="detail-section">
+      <div class="detail-section-title">招式属性</div>
+      <div class="detail-tags">
+        ${move.infos.map(i => `<div class="detail-tag" style="font-size:10px">${i}</div>`).join('')}
+      </div>
+    </div>` : '';
+
+  // 目标范围
+  const targetHTML = move.targetRange ? `
+    <div class="detail-section">
+      <div class="detail-section-title">攻击目标</div>
+      <div class="detail-desc" style="font-size:12px">${move.targetRange}</div>
+    </div>` : '';
+
+  const bodyHTML = `
+    <div class="detail-section">
+      ${tagsHTML}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">招式效果</div>
+      <div class="detail-desc">${descContent}</div>
+    </div>
+    ${targetHTML}
+    ${infosHTML}
+  `;
+
+  showDetail('💥', name, `${type} · ${category}`, bodyHTML);
+}
+
+// ── 性格详情 ──
+function showNatureDetail(natureId) {
+  const name = getNatureName(natureId);
+  const boost = NATURE_BOOST[String(natureId)] || {};
+  const upStat = Object.entries(boost).find(([,v]) => v > 1);
+  const downStat = Object.entries(boost).find(([,v]) => v < 1);
+
+  let effectDesc;
+  if (upStat && downStat) {
+    effectDesc = `${upStat[0]} ×1.1 (↑提升10%)，${downStat[0]} ×0.9 (↓降低10%)`;
+  } else {
+    effectDesc = '无能力值加成/减少（中性性格）';
+  }
+
+  const tags = [];
+  if (upStat) tags.push({ label: '↑上升', val: upStat[0], highlight: true });
+  if (downStat) tags.push({ label: '↓下降', val: downStat[0] });
+
+  const tagsHTML = tags.length ? `
+    <div class="detail-tags">
+      ${tags.map(t => `<div class="detail-tag ${t.highlight ? 'tag-highlight' : ''}"><span>${t.label}</span><span class="tag-val">${t.val}</span></div>`).join('')}
+    </div>` : '';
+
+  const bodyHTML = `
+    <div class="detail-section">
+      <div class="detail-section-title">性格效果</div>
+      <div class="detail-desc">${effectDesc}</div>
+      ${tagsHTML}
+    </div>
+  `;
+  showDetail('🌟', name, '性格', bodyHTML);
+}
+
+// ============================================================
+// 启动
+// ============================================================
+init();
+
+
+// ════════════════════════════════════════════
+// 布局设计器 Layout Designer
+// ════════════════════════════════════════════
+(function() {
+  // ── 默认配置 ──
+  const DEFAULTS = {
+    preset: 'default',
+    gap: 12,
+    padding: 16,
+    font: 100,
+    slotdir: false,
+    configbar: false,
+    order: ['my','opp','result','type'],
+    hidden: [],
+    // 卡片内模块
+    modOrder: ['pk-card-top','stats-resist-row','items-moves-row'],
+    modHidden: [],
+    imgSize: 52,
+    statsW: 50,
+    itemsW: 38,
+    statsStack: false,
+    itemsStack: false
+  };
+
+  // 预设布局定义
+  const PRESETS = {
+    default: { cols: '1fr 1fr', gap: 12, padding: 16, font: 100 },
+    wide:    { cols: '1fr 1fr 1fr', gap: 10, padding: 14, font: 95 },
+    single:  { cols: '1fr', gap: 10, padding: 12, font: 100 },
+    asymm:   { cols: '1.5fr 1fr', gap: 12, padding: 16, font: 100 }
+  };
+
+  let cfg = Object.assign({}, DEFAULTS);
+
+  // 区块 key → DOM selector
+  const BLOCK_SEL = {
+    my:     '.team-block.my-team',
+    opp:    '.team-block.opp-team',
+    result: '.result-section',
+    type:   '.type-section'
+  };
+
+  // ── 面板开关 ──
+  window.openLayoutDesigner = function() {
+    document.getElementById('ld-overlay').classList.add('open');
+    document.getElementById('ld-panel').classList.add('open');
+  };
+  window.closeLayoutDesigner = function() {
+    document.getElementById('ld-overlay').classList.remove('open');
+    document.getElementById('ld-panel').classList.remove('open');
+  };
+
+  // ── 应用预设 ──
+  window.applyPreset = function(name) {
+    const p = PRESETS[name]; if (!p) return;
+    cfg.preset = name;
+    cfg.gap = p.gap; cfg.padding = p.padding; cfg.font = p.font;
+    document.documentElement.style.setProperty('--ld-main-cols', p.cols);
+    document.documentElement.style.setProperty('--ld-gap', p.gap + 'px');
+    document.documentElement.style.setProperty('--ld-padding', p.padding + 'px');
+    document.documentElement.style.setProperty('--ld-font-scale', p.font / 100);
+    // 同步滑块UI
+    ['gap','pad','font'].forEach(k => {
+      const sl = document.getElementById('sl-' + k);
+      const vl = document.getElementById('sl-' + k + '-val');
+      if (sl && vl) {
+        if (k === 'gap') { sl.value = p.gap; vl.textContent = p.gap + 'px'; }
+        if (k === 'pad') { sl.value = p.padding; vl.textContent = p.padding + 'px'; }
+        if (k === 'font') { sl.value = p.font; vl.textContent = p.font + '%'; }
+      }
+    });
+    // 更新预设按钮激活态
+    document.querySelectorAll('.ld-preset-btn').forEach(b => b.classList.remove('active'));
+    const pb = document.getElementById('preset-' + name);
+    if (pb) pb.classList.add('active');
+  };
+
+  // ── 滑块 ──
+  window.onSlider = function(key, el) {
+    const v = parseInt(el.value);
+    if (key === 'gap') {
+      cfg.gap = v;
+      document.documentElement.style.setProperty('--ld-gap', v + 'px');
+      document.getElementById('sl-gap-val').textContent = v + 'px';
+    } else if (key === 'padding') {
+      cfg.padding = v;
+      document.documentElement.style.setProperty('--ld-padding', v + 'px');
+      document.getElementById('sl-pad-val').textContent = v + 'px';
+    } else if (key === 'font') {
+      cfg.font = v;
+      document.documentElement.style.setProperty('--ld-font-scale', v / 100);
+      document.getElementById('sl-font-val').textContent = v + '%';
+    } else if (key === 'img') {
+      cfg.imgSize = v;
+      document.documentElement.style.setProperty('--ld-img-size', v + 'px');
+      document.getElementById('sl-img-val').textContent = v + 'px';
+    } else if (key === 'statsw') {
+      cfg.statsW = v;
+      document.documentElement.style.setProperty('--ld-stats-w', v + '%');
+      document.getElementById('sl-stats-w-val').textContent = v + '%';
+    } else if (key === 'itemsw') {
+      cfg.itemsW = v;
+      document.documentElement.style.setProperty('--ld-items-w', v + '%');
+      document.getElementById('sl-items-w-val').textContent = v + '%';
+    }
+    // 切换到自定义态（取消预设高亮）
+    document.querySelectorAll('.ld-preset-btn').forEach(b => b.classList.remove('active'));
+  };
+
+  // ── 开关 ──
+  window.onToggle = function(key, el) {
+    if (key === 'slotdir') {
+      cfg.slotdir = el.checked;
+      document.documentElement.style.setProperty('--ld-slot-dir', el.checked ? 'column' : 'row');
+    } else if (key === 'configbar') {
+      cfg.configbar = el.checked;
+      const bar = document.querySelector('.config-bar');
+      if (bar) bar.style.display = el.checked ? 'none' : '';
+    } else if (key === 'statsstack') {
+      cfg.statsStack = el.checked;
+      document.querySelectorAll('.stats-resist-row').forEach(r => r.classList.toggle('stacked', el.checked));
+    } else if (key === 'itemsstack') {
+      cfg.itemsStack = el.checked;
+      document.querySelectorAll('.items-moves-row').forEach(r => r.classList.toggle('stacked', el.checked));
+    }
+  };
+
+  // ── 眼睛开关 ──
+  window.toggleBlock = function(key, eyeEl) {
+    const el = document.querySelector(BLOCK_SEL[key]);
+    if (!el) return;
+    const hidden = el.style.display === 'none';
+    el.style.display = hidden ? '' : 'none';
+    eyeEl.textContent = hidden ? '👁' : '🙈';
+    if (hidden) {
+      cfg.hidden = cfg.hidden.filter(k => k !== key);
+    } else {
+      if (!cfg.hidden.includes(key)) cfg.hidden.push(key);
+    }
+  };
+
+  // ── 拖拽排序 ──
+  let dragSrcItem = null;
+  function initDragList() {
+    const list = document.getElementById('ld-drag-list');
+    if (!list) return;
+    list.querySelectorAll('.ld-drag-item').forEach(item => {
+      item.addEventListener('dragstart', e => {
+        dragSrcItem = item;
+        e.dataTransfer.effectAllowed = 'move';
+        setTimeout(() => item.style.opacity = '0.4', 0);
+      });
+      item.addEventListener('dragend', () => {
+        item.style.opacity = '';
+        list.querySelectorAll('.ld-drag-item').forEach(i => i.classList.remove('drag-over'));
+        applyBlockOrder();
+      });
+      item.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        list.querySelectorAll('.ld-drag-item').forEach(i => i.classList.remove('drag-over'));
+        item.classList.add('drag-over');
+        if (dragSrcItem && dragSrcItem !== item) {
+          const allItems = [...list.querySelectorAll('.ld-drag-item')];
+          const srcIdx = allItems.indexOf(dragSrcItem);
+          const tgtIdx = allItems.indexOf(item);
+          if (srcIdx < tgtIdx) item.after(dragSrcItem);
+          else item.before(dragSrcItem);
+        }
+      });
+    });
+  }
+
+  window.applyBlockOrder = function() {
+    const list = document.getElementById('ld-drag-list');
+    if (!list) return;
+    const keys = [...list.querySelectorAll('.ld-drag-item')].map(i => i.dataset.key);
+    cfg.order = keys;
+    const main = document.querySelector('.main');
+    if (!main) return;
+    keys.forEach((key, idx) => {
+      const el = main.querySelector(BLOCK_SEL[key]);
+      if (el) el.style.order = idx;
+    });
+    main.style.display = 'grid'; // 确保 order 生效
+  };
+
+  // ── 卡片内模块：显示/隐藏 ──
+  window.toggleModule = function(mod, eyeEl) {
+    const hidden = cfg.modHidden.includes(mod);
+    if (hidden) {
+      // 显示
+      cfg.modHidden = cfg.modHidden.filter(m => m !== mod);
+      eyeEl.textContent = '👁';
+      document.querySelectorAll('.' + mod).forEach(el => el.style.display = '');
+    } else {
+      // 隐藏
+      cfg.modHidden.push(mod);
+      eyeEl.textContent = '🙈';
+      document.querySelectorAll('.' + mod).forEach(el => el.style.display = 'none');
+    }
+  };
+
+  // ── 卡片内模块：拖拽排序，同步应用到所有 pk-card ──
+  function initCardModuleList() {
+    const list = document.getElementById('ld-card-module-list');
+    if (!list) return;
+    let dragSrc = null;
+    list.querySelectorAll('.ld-drag-item').forEach(item => {
+      item.addEventListener('dragstart', e => {
+        dragSrc = item;
+        e.dataTransfer.effectAllowed = 'move';
+        setTimeout(() => item.style.opacity = '0.4', 0);
+      });
+      item.addEventListener('dragend', () => {
+        item.style.opacity = '';
+        list.querySelectorAll('.ld-drag-item').forEach(i => i.classList.remove('drag-over'));
+        applyCardModuleOrder();
+      });
+      item.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        list.querySelectorAll('.ld-drag-item').forEach(i => i.classList.remove('drag-over'));
+        item.classList.add('drag-over');
+        if (dragSrc && dragSrc !== item) {
+          const all = [...list.querySelectorAll('.ld-drag-item')];
+          const si = all.indexOf(dragSrc), ti = all.indexOf(item);
+          if (si < ti) item.after(dragSrc);
+          else item.before(dragSrc);
+        }
+      });
+    });
+  }
+
+  function applyCardModuleOrder() {
+    const list = document.getElementById('ld-card-module-list');
+    if (!list) return;
+    const mods = [...list.querySelectorAll('.ld-drag-item')].map(i => i.dataset.mod);
+    cfg.modOrder = mods;
+    // 给所有 pk-card 里的模块应用 order
+    document.querySelectorAll('.pk-card').forEach(card => {
+      mods.forEach((mod, idx) => {
+        const el = card.querySelector('.' + mod);
+        if (el) el.style.order = idx;
+      });
+      card.style.display = 'flex';
+      card.style.flexDirection = 'column';
+    });
+  }
+
+  // ── 保存到 localStorage ──
+  window.saveLayout = function() {
+    localStorage.setItem('pokedex_layout', JSON.stringify(cfg));
+    // 按钮反馈
+    const btn = document.querySelector('.ld-save-btn');
+    const orig = btn.textContent;
+    btn.textContent = '✅ 已保存！';
+    setTimeout(() => btn.textContent = orig, 1500);
+  };
+
+  // ── 重置 ──
+  window.resetLayout = function() {
+    localStorage.removeItem('pokedex_layout');
+    cfg = Object.assign({}, DEFAULTS, { order: [...DEFAULTS.order], modOrder: [...DEFAULTS.modOrder], modHidden: [], hidden: [] });
+    // 重置CSS变量
+    ['--ld-main-cols','--ld-gap','--ld-padding','--ld-font-scale','--ld-slot-dir',
+     '--ld-img-size','--ld-stats-w','--ld-items-w'].forEach(v =>
+      document.documentElement.style.removeProperty(v)
+    );
+    // 重置config-bar
+    const bar = document.querySelector('.config-bar');
+    if (bar) bar.style.display = '';
+    // 重置隐藏区块
+    Object.values(BLOCK_SEL).forEach(sel => {
+      const el = document.querySelector(sel);
+      if (el) el.style.display = '';
+    });
+    // 重置卡片内模块显示
+    ['form-tabs','pk-card-top','stats-resist-row','items-moves-row'].forEach(mod => {
+      document.querySelectorAll('.' + mod).forEach(el => { el.style.display = ''; el.style.order = ''; });
+    });
+    // 重置卡片 flex 布局
+    document.querySelectorAll('.pk-card').forEach(c => { c.style.display = ''; c.style.flexDirection = ''; });
+    // 重置 stacked
+    document.querySelectorAll('.stats-resist-row,.items-moves-row').forEach(r => r.classList.remove('stacked'));
+    // 重置order
+    document.querySelectorAll('.main > *').forEach(el => el.style.order = '');
+    // 重置UI控件
+    applyPreset('default');
+    document.getElementById('sw-slot-dir').checked = false;
+    document.getElementById('sw-config-bar').checked = false;
+    document.getElementById('sw-stats-stack').checked = false;
+    document.getElementById('sw-items-stack').checked = false;
+    document.getElementById('sl-img').value = 64; document.getElementById('sl-img-val').textContent = '64px';
+    document.getElementById('sl-stats-w').value = 50; document.getElementById('sl-stats-w-val').textContent = '50%';
+    document.getElementById('sl-items-w').value = 38; document.getElementById('sl-items-w-val').textContent = '38%';
+    // 重置眼睛
+    document.querySelectorAll('.drag-eye').forEach(e => e.textContent = '👁');
+    // 重置拖拽列表顺序（全局）
+    const dl = document.getElementById('ld-drag-list');
+    if (dl) {
+      ['my','opp','result','type'].forEach(key => {
+        const item = dl.querySelector('[data-key="' + key + '"]');
+        if (item) dl.appendChild(item);
+      });
+    }
+    // 重置模块列表顺序
+    const ml = document.getElementById('ld-card-module-list');
+    if (ml) {
+      ['pk-card-top','stats-resist-row','items-moves-row'].forEach(mod => {
+        const item = ml.querySelector('[data-mod="' + mod + '"]');
+        if (item) ml.appendChild(item);
+      });
+    }
+    const btn = document.querySelector('.ld-reset-btn');
+    const orig = btn.textContent;
+    btn.textContent = '✅ 已重置！';
+    setTimeout(() => btn.textContent = orig, 1500);
+  };
+
+  // ── 加载已保存配置 ──
+  function loadLayoutSettings() {
+    const saved = localStorage.getItem('pokedex_layout');
+    if (!saved) return;
+    try {
+      const s = JSON.parse(saved);
+      // 应用预设
+      if (s.preset && PRESETS[s.preset]) applyPreset(s.preset);
+      // 应用滑块值（override预设）
+      if (s.gap)     { cfg.gap = s.gap;         document.documentElement.style.setProperty('--ld-gap', s.gap + 'px'); document.getElementById('sl-gap').value = s.gap; document.getElementById('sl-gap-val').textContent = s.gap + 'px'; }
+      if (s.padding) { cfg.padding = s.padding;  document.documentElement.style.setProperty('--ld-padding', s.padding + 'px'); document.getElementById('sl-pad').value = s.padding; document.getElementById('sl-pad-val').textContent = s.padding + 'px'; }
+      if (s.font)    { cfg.font = s.font;        document.documentElement.style.setProperty('--ld-font-scale', s.font / 100); document.getElementById('sl-font').value = s.font; document.getElementById('sl-font-val').textContent = s.font + '%'; }
+      // 精灵槽方向
+      if (s.slotdir) {
+        cfg.slotdir = true;
+        document.getElementById('sw-slot-dir').checked = true;
+        document.documentElement.style.setProperty('--ld-slot-dir', 'column');
+      }
+      // config bar
+      if (s.configbar) {
+        cfg.configbar = true;
+        document.getElementById('sw-config-bar').checked = true;
+        const bar = document.querySelector('.config-bar');
+        if (bar) bar.style.display = 'none';
+      }
+      // 隐藏区块
+      if (s.hidden && s.hidden.length) {
+        s.hidden.forEach(key => {
+          const el = document.querySelector(BLOCK_SEL[key]);
+          if (el) el.style.display = 'none';
+          const eyeEl = document.querySelector('#ld-drag-list [data-key="' + key + '"] .drag-eye');
+          if (eyeEl) eyeEl.textContent = '🙈';
+        });
+        cfg.hidden = s.hidden;
+      }
+      // ── 新增：卡片内模块 ──
+      // 头像尺寸
+      if (s.imgSize) {
+        cfg.imgSize = s.imgSize;
+        document.documentElement.style.setProperty('--ld-img-size', s.imgSize + 'px');
+        const el = document.getElementById('sl-img'); if (el) { el.value = s.imgSize; document.getElementById('sl-img-val').textContent = s.imgSize + 'px'; }
+      }
+      // 种族值列宽
+      if (s.statsW) {
+        cfg.statsW = s.statsW;
+        document.documentElement.style.setProperty('--ld-stats-w', s.statsW + '%');
+        const el = document.getElementById('sl-stats-w'); if (el) { el.value = s.statsW; document.getElementById('sl-stats-w-val').textContent = s.statsW + '%'; }
+      }
+      // 道具列宽
+      if (s.itemsW) {
+        cfg.itemsW = s.itemsW;
+        document.documentElement.style.setProperty('--ld-items-w', s.itemsW + '%');
+        const el = document.getElementById('sl-items-w'); if (el) { el.value = s.itemsW; document.getElementById('sl-items-w-val').textContent = s.itemsW + '%'; }
+      }
+      // stacked
+      if (s.statsStack) {
+        cfg.statsStack = true;
+        document.getElementById('sw-stats-stack').checked = true;
+        document.querySelectorAll('.stats-resist-row').forEach(r => r.classList.add('stacked'));
+      }
+      if (s.itemsStack) {
+        cfg.itemsStack = true;
+        document.getElementById('sw-items-stack').checked = true;
+        document.querySelectorAll('.items-moves-row').forEach(r => r.classList.add('stacked'));
+      }
+      // 卡片内模块隐藏
+      if (s.modHidden && s.modHidden.length) {
+        s.modHidden.forEach(mod => {
+          cfg.modHidden.push(mod);
+          document.querySelectorAll('.' + mod).forEach(el => el.style.display = 'none');
+          const eyeEl = document.querySelector('#ld-card-module-list [data-mod="' + mod + '"] .drag-eye');
+          if (eyeEl) eyeEl.textContent = '🙈';
+        });
+      }
+      // 卡片内模块排序
+      if (s.modOrder && s.modOrder.length) {
+        cfg.modOrder = s.modOrder;
+        // 重排面板列表
+        const ml = document.getElementById('ld-card-module-list');
+        if (ml) {
+          s.modOrder.forEach(mod => {
+            const item = ml.querySelector('[data-mod="' + mod + '"]');
+            if (item) ml.appendChild(item);
+          });
+        }
+        // 应用到卡片
+        document.querySelectorAll('.pk-card').forEach(card => {
+          s.modOrder.forEach((mod, idx) => {
+            const el = card.querySelector('.' + mod);
+            if (el) el.style.order = idx;
+          });
+          card.style.display = 'flex';
+          card.style.flexDirection = 'column';
+        });
+      }
+      // 面板顺序（grid布局下由CSS grid-column/grid-row控制，跳过order恢复）
+      // if (s.order ...) 已禁用
+    } catch(e) { console.warn('布局配置加载失败', e); }
+  }
+
+  // 为 .main 下的队伍块添加标识类（方便 BLOCK_SEL 选择器）
+  function patchMainClasses() {
+    const main = document.querySelector('.main');
+    if (!main) return;
+    const teams = main.querySelectorAll('.team-block');
+    if (teams[0] && !teams[0].classList.contains('my-team'))  teams[0].classList.add('my-team');
+    if (teams[1] && !teams[1].classList.contains('opp-team')) teams[1].classList.add('opp-team');
+  }
+
+  // 等 DOM 就绪后初始化
+  function ldInit() {
+    patchMainClasses();
+    initDragList();
+    initCardModuleList();
+    loadLayoutSettings();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ldInit);
+  } else {
+    ldInit();
+  }
+})();
+
+
+</script>
+</body>
+</html>
