@@ -12,6 +12,57 @@ const BASE = ROOT + '/decrypted';
 const IMG_DIR = ROOT + '/image';
 const PORT = 7788;
 
+// ── 翻译映射表（enName → 中文名） ──
+const translateMap = { move: {}, item: {}, ability: {}, pokemon: {} };
+function buildTranslateMaps() {
+  const moves = readJSON(BASE + '/move/list.json') || [];
+  for (const m of moves) { if (m.enName) translateMap.move[m.enName] = m.name; }
+  const items = readJSON(BASE + '/item/list.json') || [];
+  for (const i of items) { if (i.enName) translateMap.item[i.enName] = i.name; }
+  const abilities = readJSON(BASE + '/ability/list.json') || [];
+  for (const a of abilities) { if (a.enName) translateMap.ability[a.enName] = a.name; }
+  const pokemon = readJSON(BASE + '/pokemon/list.json') || [];
+  for (const p of pokemon) {
+    // 基础形态（formIndex === 0 或无 formIndex）
+    if (p.enName && (p.formIndex === 0 || p.formIndex === undefined)) {
+      translateMap.pokemon[p.enName.toLowerCase()] = p.name;
+    }
+  }
+}
+
+// 翻译宝可梦名（处理可能的前缀如 "Eternal Flower Floette" → "花叶蒂"）
+function translatePokemonName(enName) {
+  if (!enName) return enName;
+  const trimmed = enName.trim();
+  // 精确匹配
+  const exact = translateMap.pokemon[trimmed.toLowerCase()];
+  if (exact) return exact;
+  // 尝试最后一个单词（去掉前缀如 "Eternal Flower"）
+  const lastWord = trimmed.split(/\s+/).pop();
+  const fallback = translateMap.pokemon[lastWord.toLowerCase()];
+  if (fallback) return fallback;
+  // 尝试最后两个单词（如 "Indeedee-F" → 不会匹配，但 "Ogerpon-Hearthflame" 等可能有）
+  return trimmed; // 没找到就保留原文
+}
+
+// 翻译道具名
+function translateItem(enName) {
+  if (!enName) return enName;
+  return translateMap.item[enName.trim()] || enName.trim();
+}
+
+// 翻译特性名
+function translateAbility(enName) {
+  if (!enName) return enName;
+  return translateMap.ability[enName.trim()] || enName.trim();
+}
+
+// 翻译招式名
+function translateMove(enName) {
+  if (!enName) return enName;
+  return translateMap.move[enName.trim()] || enName.trim();
+}
+
 // 缓存 list 数据（小文件，常用）
 const cache = {};
 function readJSON(fp) {
@@ -59,6 +110,134 @@ function sendFile(res, fp, mime) {
   } catch(e) {
     res.writeHead(404); res.end('Not found');
   }
+}
+
+// 代理抓取队伍详情页，提取 teamlist-pokemon 内容
+const https = require('https');
+const httpMod = require('http');
+const detailCache = {}; // url -> parsed result (缓存翻译后的结果)
+function proxyTeamDetail(res, targetUrl) {
+  // 检查缓存（翻译后的结果）
+  if (detailCache[targetUrl]) {
+    return send(res, detailCache[targetUrl]);
+  }
+  try {
+    const useHttps = targetUrl.startsWith('https');
+    const parsedUrl = new URL(targetUrl);
+    const transport = useHttps ? https : httpMod;
+
+    const req = transport.request({
+      hostname: parsedUrl.hostname,
+      port: parsedUrl.port || (useHttps ? 443 : 80),
+      path: parsedUrl.pathname + parsedUrl.search,
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+        'Host': parsedUrl.hostname,
+        'Connection': 'close',
+      }
+    }, fetchRes => {
+      // 跟随重定向
+      if (fetchRes.statusCode >= 300 && fetchRes.statusCode < 400 && fetchRes.headers.location) {
+        let loc = fetchRes.headers.location;
+        if (loc.startsWith('/')) {
+          loc = parsedUrl.protocol + '//' + parsedUrl.hostname + loc;
+        }
+        return proxyTeamDetail(res, loc);
+      }
+      if (fetchRes.statusCode !== 200) {
+        return send(res, { error: 'fetch failed', status: fetchRes.statusCode }, 502);
+      }
+      const chunks = [];
+      fetchRes.on('data', c => chunks.push(c));
+      fetchRes.on('end', () => {
+        try {
+          const html = Buffer.concat(chunks).toString('utf-8');
+          const result = parseTeamDetail(targetUrl, html);
+          if (result.type !== 'error') detailCache[targetUrl] = result;
+          send(res, result);
+        } catch(e) {
+          send(res, { error: 'parse error: ' + e.message }, 502);
+        }
+      });
+      fetchRes.on('error', e => send(res, { error: e.message }, 502));
+    });
+    req.on('error', e => {
+      console.error('[detail proxy] error for', targetUrl, ':', e.message);
+      send(res, { error: e.message }, 502);
+    });
+    req.setTimeout(15000, () => {
+      req.destroy();
+      send(res, { error: 'timeout' }, 504);
+    });
+    req.end();
+  } catch(e) {
+    send(res, { error: e.message }, 500);
+  }
+}
+
+function parseTeamDetail(targetUrl, html) {
+  // 提取 class="teamlist-pokemon" 容器内容
+  const startTag = '<div class="teamlist-pokemon">';
+  const start = html.indexOf(startTag);
+  if (start < 0) {
+    const start2 = html.indexOf('teamlist');
+    if (start2 < 0) return { type: 'error', message: '无法提取队伍数据', url: targetUrl };
+  }
+
+  // 用括号匹配找完整的 div 块
+  let depth = 0;
+  let i = start;
+  for (; i < html.length; i++) {
+    if (html.substr(i, 4) === '<div') depth++;
+    if (html.substr(i, 6) === '</div>') {
+      depth--;
+      if (depth === 0) {
+        i += 6;
+        break;
+      }
+    }
+  }
+
+  let content = html.substring(start, i);
+  if (content.length < 100) {
+    return { type: 'error', message: '无法提取队伍数据', url: targetUrl };
+  }
+
+  // ── 翻译 HTML 中的英文为中文 ──
+  content = translateDetailHTML(content);
+
+  return { type: 'html', content: content, url: targetUrl };
+}
+
+// 翻译 teamlist-pokemon HTML 内容
+function translateDetailHTML(html) {
+  // 1. 翻译宝可梦名称: <span>Charizard</span> 或 <span>Eternal Flower Floette</span>
+  html = html.replace(/<span>([A-Za-z][A-Za-z0-9\s\-'.]+?)<\/span>/g, (match, name) => {
+    const cn = translatePokemonName(name);
+    return '<span>' + cn + '</span>';
+  });
+
+  // 2. 翻译道具: <div class="item">Choice Scarf</div>
+  html = html.replace(/<div class="item">([^<]+)<\/div>/g, (match, name) => {
+    const cn = translateItem(name);
+    return '<div class="item">' + cn + '</div>';
+  });
+
+  // 3. 翻译特性: Ability: Blaze
+  html = html.replace(/Ability:\s*([A-Za-z][A-Za-z0-9\s\-'.]+)/g, (match, name) => {
+    const cn = translateAbility(name);
+    return '特性：' + cn;
+  });
+
+  // 4. 翻译招式: <li>Heat Wave</li>
+  html = html.replace(/<li>([A-Za-z][A-Za-z0-9\s\-'.]+?)<\/li>/g, (match, name) => {
+    const cn = translateMove(name);
+    return '<li>' + cn + '</li>';
+  });
+
+  return html;
 }
 
 http.createServer((req, res) => {
@@ -381,6 +560,19 @@ http.createServer((req, res) => {
   // 2V2 对战计算器
   if (p === '/calc' || p === '/calc.html') return sendHTML(res, ROOT + '/battle_calc.html');
 
+  // 热门队伍页面
+  if (p === '/teams' || p === '/teams.html') return sendHTML(res, ROOT + '/teams.html');
+  // GET /api/teams/list
+  if (p === '/api/teams/list') {
+    return send(res, readJSON(BASE + '/teams/topteams.json') || []);
+  }
+  // GET /api/teams/detail?url=xxx  代理抓取详情页
+  if (p === '/api/teams/detail') {
+    const targetUrl = decodeURIComponent(parsed.query.url || '');
+    if (!targetUrl) return send(res, { error: 'missing url' }, 400);
+    return proxyTeamDetail(res, targetUrl);
+  }
+
   // ---- 图片资源 ----
   // GET /img/res/:filename  (宝可梦图片 webp)
   const imgResMatch = p.match(/^\/img\/res\/([0-9a-f]{32}\.webp)$/);
@@ -411,5 +603,6 @@ http.createServer((req, res) => {
   res.writeHead(404); res.end('Not found');
 
 }).listen(PORT, () => {
+  buildTranslateMaps();
   console.log(`🎮 宝可梦图鉴服务器已启动: http://localhost:${PORT}`);
 });

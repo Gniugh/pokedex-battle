@@ -70,6 +70,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
 .nav-tab{flex:1;padding:11px 8px;text-align:center;cursor:pointer;font-size:12px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;transition:all .25s var(--ease);white-space:nowrap;min-width:60px;position:relative}
 .nav-tab:hover{color:var(--text);background:var(--accent-glow2)}
 .nav-tab.active{color:var(--accent2);border-bottom-color:var(--accent);font-weight:700;background:var(--accent-glow2)}
+.nav-tab.external{flex:none;padding:11px 12px;border-left:1px solid var(--border);margin-left:4px}
 
 /* ====== 搜索框 ====== */
 #search-area{padding:12px 14px;border-bottom:1px solid var(--border)}
@@ -327,7 +328,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter'
     <div class="nav-tab" data-tab="items" onclick="switchNav('items')">🎒道具</div>
     <div class="nav-tab" data-tab="types" onclick="switchNav('types')">🔥类型</div>
     <div class="nav-tab" data-tab="smogon" onclick="switchNav('smogon')">🏆战绩</div>
-    <div class="nav-tab" onclick="window.open('/calc','_blank')">⚔️2V2计算</div>
+    <div class="nav-tab external" onclick="window.open('/calc','_blank')">⚔️2V2计算</div>
+    <div class="nav-tab external" onclick="window.open('/teams','_blank')">🏆热门队伍</div>
   </div>
   <div id="search-area">
     <div id="search-wrap">

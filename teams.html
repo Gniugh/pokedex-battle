@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>热门队伍 - 宝可梦 Champions VGC</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root {
+  --bg: #0c0e1a;
+  --surface: #131627;
+  --surface2: #1a1e35;
+  --surface3: #232845;
+  --surface4: #2c3256;
+  --border: #262b48;
+  --border-light: #333864;
+  --text: #eef0ff;
+  --text2: #9ba3c2;
+  --text3: #5c6490;
+  --accent: #6d5dff;
+  --accent2: #8b7bfa;
+  --accent-glow: rgba(109,93,255,.15);
+  --accent-glow2: rgba(109,93,255,.08);
+  --green: #4ade80; --green-dim: rgba(74,222,128,.12);
+  --red: #f87171; --red-dim: rgba(248,113,113,.12);
+  --yellow: #fbbf24; --yellow-dim: rgba(251,191,36,.12);
+  --blue: #60a5fa; --blue-dim: rgba(96,165,250,.12);
+  --orange: #fb923c; --orange-dim: rgba(251,146,60,.12);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.35);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,.4);
+  --shadow-glow: 0 0 20px var(--accent-glow);
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 20px;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Inter','Microsoft YaHei','PingFang SC',sans-serif; font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+/* ─── 顶部 ─── */
+header {
+  background: linear-gradient(180deg, var(--surface2), var(--surface));
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex; align-items: center; gap: 12px;
+  box-shadow: var(--shadow-sm);
+  position: sticky; top: 0; z-index: 100;
+}
+header h1 {
+  font-size: 18px; font-weight: 800; letter-spacing: -.3px;
+  background: linear-gradient(135deg, #8b7bfa 0%, #c084fc 50%, #f0abfc 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+header .nav-links { display: flex; gap: 6px; margin-left: auto; }
+header .nav-links a {
+  color: var(--text3); text-decoration: none; font-size: 13px; font-weight: 500;
+  padding: 5px 12px; border-radius: var(--radius-sm);
+  transition: all .2s var(--ease);
+}
+header .nav-links a:hover, header .nav-links a.active {
+  color: var(--accent2); background: var(--accent-glow2);
+}
+
+/* ─── 工具栏 ─── */
+.toolbar {
+  padding: 14px 24px;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.search-box {
+  position: relative; flex: 1; min-width: 200px; max-width: 360px;
+}
+.search-box input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); padding: 8px 12px 8px 34px;
+  border-radius: var(--radius-md); font-size: 13px; font-family: inherit; outline: none;
+  transition: .25s var(--ease);
+}
+.search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.search-box::before { content: '🔍'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; pointer-events: none; }
+
+.filter-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-btn {
+  padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface2); color: var(--text3);
+  cursor: pointer; transition: all .2s var(--ease); white-space: nowrap;
+  user-select: none;
+}
+.tag-btn:hover { border-color: var(--border-light); color: var(--text2); background: var(--surface3); }
+.tag-btn.active { border-color: var(--accent); color: var(--accent2); background: var(--accent-glow); box-shadow: var(--shadow-glow); }
+.tag-btn .tag-icon { margin-right: 4px; }
+
+.stat-bar {
+  font-size: 12px; color: var(--text3); margin-left: auto; white-space: nowrap;
+}
+.stat-bar span { color: var(--accent2); font-weight: 700; }
+
+/* ─── 卡片网格 ─── */
+.grid-wrap {
+  padding: 20px 24px 40px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 14px;
+}
+
+/* ─── 队伍卡片 ─── */
+.team-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  transition: all .25s var(--ease);
+  position: relative;
+  overflow: hidden;
+}
+.team-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2), transparent);
+  opacity: 0; transition: opacity .25s var(--ease);
+}
+.team-card:hover {
+  border-color: var(--border-light);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.team-card:hover::before { opacity: 1; }
+
+/* 排名+头部 */
+.card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rank-badge {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; flex-shrink: 0;
+  background: var(--surface3); color: var(--text3);
+  border: 2px solid var(--border);
+}
+.rank-badge.gold { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1a1e35; border-color: #fbbf24; }
+.rank-badge.silver { background: linear-gradient(135deg, #d1d5db, #9ca3af); color: #1a1e35; border-color: #d1d5db; }
+.rank-badge.bronze { background: linear-gradient(135deg, #fb923c, #ea580c); color: #1a1e35; border-color: #fb923c; }
+
+.player-info { flex: 1; min-width: 0; }
+.player-name { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tournament-info { font-size: 11px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.record-badge {
+  font-size: 12px; font-weight: 700; padding: 3px 8px;
+  border-radius: var(--radius-sm); flex-shrink: 0;
+  background: var(--green-dim); color: var(--green);
+}
+.record-badge.has-loss { background: var(--yellow-dim); color: var(--yellow); }
+.record-badge.has-bad-loss { background: var(--red-dim); color: var(--red); }
+
+/* 宝可梦行 */
+.pokemon-row {
+  display: flex; gap: 6px; margin: 12px 0;
+  padding: 10px;
+  background: var(--surface2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+.poke-slot {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 0; cursor: default;
+}
+.poke-slot img {
+  width: 48px; height: 48px;
+  object-fit: contain; image-rendering: pixelated;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.3));
+  transition: transform .2s var(--ease);
+}
+.poke-slot:hover img { transform: scale(1.15); }
+.poke-slot .poke-name {
+  font-size: 10px; color: var(--text3); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  width: 100%; line-height: 1.2;
+}
+.poke-slot .poke-placeholder {
+  width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;
+  background: var(--surface3); border-radius: var(--radius-sm);
+  font-size: 20px; color: var(--text3);
+}
+
+/* 底部操作 */
+.card-footer { display: flex; align-items: center; gap: 8px; }
+.detail-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 12px; border-radius: var(--radius-sm);
+  font-size: 11px; font-weight: 600;
+  background: var(--accent-glow); color: var(--accent2);
+  border: 1px solid var(--accent);
+  cursor: pointer; transition: all .2s var(--ease);
+  text-decoration: none;
+}
+.detail-btn:hover {
+  background: var(--accent); color: var(--text);
+  box-shadow: var(--shadow-glow);
+}
+.detail-btn:disabled {
+  opacity: .5; cursor: not-allowed;
+}
+.detail-btn:disabled:hover {
+  background: var(--accent-glow); color: var(--accent2);
+  box-shadow: none;
+}
+.detail-btn .spinner {
+  display: inline-block; width: 10px; height: 10px;
+  border: 2px solid transparent; border-top-color: currentColor;
+  border-radius: 50%; animation: spin .6s linear infinite;
+  margin-right: 2px;
+}
+.card-tags { display: flex; gap: 4px; margin-left: auto; }
+.mini-tag {
+  font-size: 10px; padding: 2px 8px; border-radius: 10px;
+  background: var(--surface3); color: var(--text3);
+  border: 1px solid var(--border);
+}
+
+/* ─── 详情弹窗 ─── */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+  z-index: 200; display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s var(--ease);
+}
+.modal-overlay.open { opacity: 1; pointer-events: auto; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  width: 90%; max-width: 720px; max-height: 85vh;
+  display: flex; flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  transform: scale(.95) translateY(10px);
+  transition: transform .25s var(--ease);
+}
+.modal-overlay.open .modal { transform: scale(1) translateY(0); }
+.modal-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.modal-header h2 {
+  font-size: 16px; font-weight: 700; flex: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.modal-close {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--text3); font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s var(--ease);
+}
+.modal-close:hover { background: var(--surface3); color: var(--text); border-color: var(--border-light); }
+.modal-body {
+  padding: 20px;
+  overflow-y: auto; flex: 1;
+}
+.modal-body .loading-hint {
+  text-align: center; padding: 40px; color: var(--text3);
+}
+.modal-body .loading-hint .spinner {
+  display: inline-block; width: 28px; height: 28px;
+  border: 3px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin .8s linear infinite;
+  margin-bottom: 10px;
+}
+.modal-body .error-hint {
+  text-align: center; padding: 30px; color: var(--text3);
+}
+.modal-body .error-hint a {
+  color: var(--accent2); text-decoration: underline;
+}
+
+/* 详情内容样式（来自 limitless 页面） */
+.team-detail { color: var(--text); }
+.team-detail .teamlist-pokemon {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 14px; margin-bottom: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.team-detail .teamlist-pokemon img {
+  width: 80px; height: 80px; object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.3));
+  flex-shrink: 0;
+}
+.team-detail .teamlist-pokemon-info { flex: 1; min-width: 0; }
+.team-detail .teamlist-pokemon-name {
+  font-size: 15px; font-weight: 700; margin-bottom: 6px;
+  color: var(--text);
+}
+.team-detail .teamlist-pokemon-name a { color: var(--text); text-decoration: none; }
+.team-detail .teamlist-pokemon-name a:hover { color: var(--accent2); }
+.team-detail .teamlist-pokemon-detail {
+  font-size: 12px; color: var(--text2); line-height: 1.6;
+}
+.team-detail .teamlist-pokemon-detail b { color: var(--text); font-weight: 600; }
+.team-detail .teamlist-pokemon-detail a { color: var(--accent2); text-decoration: none; }
+.team-detail .teamlist-pokemon-detail a:hover { text-decoration: underline; }
+.team-detail .teamlist-pokemon-moves {
+  display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px;
+}
+.team-detail .teamlist-pokemon-moves span {
+  font-size: 11px; padding: 2px 8px; border-radius: 12px;
+  background: var(--surface3); color: var(--text2);
+  border: 1px solid var(--border);
+}
+/* 适配原站样式覆盖 */
+.team-detail a { color: var(--accent2) !important; }
+.team-detail img { max-width: 100%; }
+
+/* ─── 空状态 ─── */
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center; padding: 60px 20px;
+  color: var(--text3);
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+.empty-state p { font-size: 14px; }
+
+/* ─── 滚动条 ─── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+/* ─── 响应式 ─── */
+@media (max-width: 768px) {
+  .grid-wrap { grid-template-columns: 1fr; padding: 12px 14px 30px; }
+  .toolbar { padding: 10px 14px; }
+  header { padding: 12px 14px; }
+  .poke-slot img { width: 40px; height: 40px; }
+  .poke-slot .poke-name { font-size: 9px; }
+  .stat-bar { display: none; }
+  .modal { width: 95%; max-height: 90vh; }
+  .team-detail .teamlist-pokemon { flex-direction: column; align-items: center; text-align: center; }
+  .team-detail .teamlist-pokemon-moves { justify-content: center; }
+}
+
+/* ─── 加载动画 ─── */
+.loading { text-align: center; padding: 80px 20px; color: var(--text3); }
+.loading .spinner {
+  display: inline-block; width: 32px; height: 32px;
+  border: 3px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin .8s linear infinite;
+  margin-bottom: 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏆 热门队伍</h1>
+  <span style="font-size:12px;color:var(--text3)">Champions VGC Top Teams</span>
+  <div class="nav-links">
+    <a href="/">图鉴</a>
+    <a href="/calc">计算器</a>
+    <a href="/teams" class="active">队伍</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="搜索选手、宝可梦、赛事...">
+  </div>
+  <div class="filter-tags" id="filterTags"></div>
+  <div class="stat-bar">共 <span id="teamCount">0</span> 支队伍</div>
+</div>
+
+<div class="grid-wrap" id="grid">
+  <div class="loading"><div class="spinner"></div><p>加载队伍数据中...</p></div>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">队伍详情</h2>
+      <a id="modalExtLink" href="#" target="_blank" rel="noopener" class="detail-btn" style="margin-left:auto;margin-right:8px;font-size:12px;padding:4px 10px;display:none;">🔗 原始链接</a>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="loading-hint"><div class="spinner"></div><p>加载中...</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TAG_CONFIG = [
+  { id: 'sun',       label: '晴天',   icon: '☀️' },
+  { id: 'rain',      label: '雨天',   icon: '🌧️' },
+  { id: 'sand',      label: '沙暴',   icon: '🏜️' },
+  { id: 'snow',      label: '雪天',   icon: '❄️' },
+  { id: 'trickroom', label: '戏法空间', icon: '🏠' },
+  { id: 'tailwind',  label: '顺风',   icon: '💨' },
+];
+
+let teams = [];
+let activeTag = null;
+
+/* ─── 初始化筛选标签 ─── */
+function initTags() {
+  const wrap = document.getElementById('filterTags');
+  const allBtn = document.createElement('div');
+  allBtn.className = 'tag-btn active';
+  allBtn.textContent = '全部';
+  allBtn.onclick = () => {
+    activeTag = null;
+    document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('active'));
+    allBtn.classList.add('active');
+    render();
+  };
+  wrap.appendChild(allBtn);
+
+  TAG_CONFIG.forEach(t => {
+    const btn = document.createElement('div');
+    btn.className = 'tag-btn';
+    btn.dataset.tag = t.id;
+    btn.innerHTML = `<span class="tag-icon">${t.icon}</span>${t.label}`;
+    btn.onclick = () => {
+      if (activeTag === t.id) {
+        activeTag = null;
+        btn.classList.remove('active');
+        allBtn.classList.add('active');
+      } else {
+        activeTag = t.id;
+        document.querySelectorAll('.tag-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      render();
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+/* ─── 渲染 ─── */
+function render() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const grid = document.getElementById('grid');
+
+  let filtered = teams;
+  if (activeTag) {
+    filtered = filtered.filter(t => (t.tags || []).includes(activeTag));
+  }
+  if (q) {
+    filtered = filtered.filter(t => {
+      if ((t.player || '').toLowerCase().includes(q)) return true;
+      if ((t.tournament || '').toLowerCase().includes(q)) return true;
+      return (t.pokemon || []).some(p => (p.name || '').toLowerCase().includes(q) || (p.displayName || '').toLowerCase().includes(q));
+    });
+  }
+
+  document.getElementById('teamCount').textContent = filtered.length;
+
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="icon">🔍</div><p>没有找到匹配的队伍</p></div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(t => renderCard(t)).join('');
+}
+
+function renderCard(t) {
+  const rankCls = t.rank === 1 ? 'gold' : t.rank === 2 ? 'silver' : t.rank === 3 ? 'bronze' : '';
+  const record = t.record || '';
+  const parts = record.split('-').map(Number);
+  const wins = parts[0] || 0, losses = parts[1] || 0;
+  const recordCls = losses >= 3 ? 'has-bad-loss' : losses >= 1 ? 'has-loss' : '';
+
+  // pokemon 现在是对象数组 {name, imgFile, displayName, spriteFile, alt}
+  const pokeHtml = (t.pokemon || []).map(p => {
+    const imgFile = p.imgFile;
+    const displayName = p.displayName || p.name;
+    const imgHtml = imgFile
+      ? `<img src="/img/res/${imgFile}" alt="${esc(displayName)}" loading="lazy" onerror="this.outerHTML='<div class=\\'poke-placeholder\\'>?</div>'">`
+      : `<div class="poke-placeholder">?</div>`;
+    return `<div class="poke-slot">${imgHtml}<span class="poke-name" title="${esc(displayName)}">${esc(displayName)}</span></div>`;
+  }).join('');
+
+  const tagHtml = (t.tags || []).map(tagId => {
+    const cfg = TAG_CONFIG.find(c => c.id === tagId);
+    return cfg ? `<span class="mini-tag">${cfg.icon} ${cfg.label}</span>` : '';
+  }).join('');
+
+  const sourceUrl = t.source?.url;
+  const hasSource = !!sourceUrl;
+  const detailBtnId = 'detailBtn_' + t.rank;
+  const detailHtml = hasSource
+    ? `<button class="detail-btn" id="${detailBtnId}" onclick="showDetail(${t.rank})">📋 查看详情</button>`
+    : '';
+
+  return `<div class="team-card">
+    <div class="card-header">
+      <div class="rank-badge ${rankCls}">#${t.rank}</div>
+      <div class="player-info">
+        <div class="player-name">${esc(t.player)}</div>
+        <div class="tournament-info">${esc(t.tournament)}${t.tournamentRank ? ' • Rank #' + t.tournamentRank : ''}</div>
+      </div>
+      <div class="record-badge ${recordCls}">${esc(record)}</div>
+    </div>
+    <div class="pokemon-row">${pokeHtml}</div>
+    <div class="card-footer">
+      ${detailHtml}
+      <div class="card-tags">${tagHtml}</div>
+    </div>
+  </div>`;
+}
+
+function esc(s) { return (s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ─── 详情弹窗 ─── */
+const detailCache = {};
+
+function openModal(title, url) {
+  document.getElementById('modalTitle').textContent = title;
+  const extLink = document.getElementById('modalExtLink');
+  if (url) {
+    extLink.href = url;
+    extLink.style.display = 'inline-flex';
+  } else {
+    extLink.style.display = 'none';
+  }
+  document.getElementById('modalBody').innerHTML = '<div class="loading-hint"><div class="spinner"></div><p>加载中...</p></div>';
+  document.getElementById('modalOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function showDetail(rank) {
+  const team = teams.find(t => t.rank === rank);
+  if (!team || !team.source?.url) return;
+
+  const title = `#${team.rank} ${team.player} 的队伍详情`;
+  openModal(title, team.source.url);
+
+  // 检查缓存
+  if (detailCache[team.source.url]) {
+    document.getElementById('modalBody').innerHTML = '<div class="team-detail">' + detailCache[team.source.url] + '</div>';
+    return;
+  }
+
+  try {
+    const resp = await fetch('/api/teams/detail?url=' + encodeURIComponent(team.source.url));
+    const data = await resp.json();
+
+    if (data.type === 'html' && data.content) {
+      detailCache[team.source.url] = data.content;
+      document.getElementById('modalBody').innerHTML = '<div class="team-detail">' + data.content + '</div>';
+    } else if (data.type === 'error') {
+      document.getElementById('modalBody').innerHTML =
+        `<div class="error-hint">
+          <p style="margin-bottom:10px">${esc(data.message || '无法加载详情')}</p>
+          <p><a href="${esc(team.source.url)}" target="_blank" rel="noopener">🔗 点击此处在新标签页打开原始链接</a></p>
+        </div>`;
+    } else {
+      document.getElementById('modalBody').innerHTML =
+        `<div class="error-hint">
+          <p>返回数据格式异常</p>
+          <p><a href="${esc(team.source.url)}" target="_blank" rel="noopener">🔗 点击此处在新标签页打开原始链接</a></p>
+        </div>`;
+    }
+  } catch(e) {
+    document.getElementById('modalBody').innerHTML =
+      `<div class="error-hint">
+        <p style="margin-bottom:10px">网络请求失败: ${esc(e.message)}</p>
+        <p><a href="${esc(team.source.url)}" target="_blank" rel="noopener">🔗 点击此处在新标签页打开原始链接</a></p>
+      </div>`;
+  }
+}
+
+// ESC 关闭弹窗
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+
+/* ─── 启动 ─── */
+async function init() {
+  initTags();
+
+  try {
+    const teamsRes = await fetch('/api/teams/list');
+    teams = await teamsRes.json() || [];
+    // 新数据格式不需要再获取 pokemon list 了（imgFile 和 displayName 已内嵌）
+    render();
+  } catch(e) {
+    document.getElementById('grid').innerHTML =
+      `<div class="empty-state"><div class="icon">⚠️</div><p>数据加载失败，请确保服务器已启动</p></div>`;
+    console.error(e);
+  }
+}
+
+document.getElementById('searchInput').addEventListener('input', render);
+init();
+</script>
+</body>
+</html>
